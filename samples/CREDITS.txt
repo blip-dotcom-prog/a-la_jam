@@ -75,6 +75,15 @@ rhodes/  The sampled Rhodes (Nov 14; on the public page since Nov 15): jRhodes3d
          every file set to the same loudness over its first half second, MP3 mono 96 kbps. Built by tools/build-rhodes.py;
          tuned file by file (tools/measure-tuning.py).
 
+wurli/   The Wurlitzer (Dec 15, on trial on the phone: "keys: rhodes / wurli"): Wurlitzer EP200 Electric Piano v1.1 by
+         Greg Sullivan (http://www.sullivang.net/), mapped to sfz by kinwie.
+         Licence: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), shared by the author with the request for
+         attribution. Source: https://github.com/sfzinstruments/GregSullivan.E-Pianos (Wurlitzer EP200/Samples).
+         Used: its mp and f recordings (here l2 and l3), re-pitched onto the Rhodes' notes B1..G6 (every 4th white key).
+         Changes: started 2 ms before the onset; re-pitched in tune; the recordings stop while still ringing, so each
+         note's own ring is looped (its decay taken out, a crossfaded loop of whole periods), falling and darkening so it
+         rings about as long as the Rhodes; the Rhodes file's length with a 2 s fade; each file set to the loudness of the
+         Rhodes file of the same note and touch; MP3 mono 96 kbps. Built by tools/build-wurli.py.
 The electric piano ("vibes") and the fallback brushes, rim and shaker (heard only until the recordings load) are
 synthesised in code (src/audio/instruments.js). The room reverb impulse is generated in code (src/audio/engine.js; the
 club room and the Rhodes amp's spring, src/audio/club.js and rhodes.js: no recorded impulse is used).
