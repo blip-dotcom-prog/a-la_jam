@@ -902,7 +902,7 @@ input,textarea{-webkit-user-select:text!important;user-select:text!important;-we
 @keyframes strin{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.giftcard .genv,.giftstring{animation:none}}
 /* (Nov 24: the lights are a layer over the whole page: under the thanks and the maker, they go dark, not through the card) */
-html:has(.mthanksp, .mkmake:not([hidden])) .hlights{visibility:hidden}
+html:has(.mthanksp, .mkmake:not([hidden]), .mlist.pantry.ptfull:not([hidden])) .hlights{visibility:hidden}   /* (Henry Dec 16 10:32: the pantry hangs its own string; the room's string doubled it and covered its ×) */
 .mksend{display:flex;flex-direction:column;align-items:center;justify-content:center}
 .mksend::after{content:attr(data-w);font-family:var(--note);font-weight:700;font-size:17px;line-height:1;color:#7A2370;margin-top:2px;white-space:nowrap;pointer-events:none}
 /* (Nov 24) the chord readout stays in its own space: on a narrow phone sideways (an SE) the "next" ran over the − of the
