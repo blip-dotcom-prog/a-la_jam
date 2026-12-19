@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>à la jam · the library test</title>
+<!-- ab166 (Dec 19): the library test (docs/handoffs/ab166.md). A TEST, not a change to the app. Four parts in one run:
+     1 the trim ladder (Jubilee plain, then -6..-14 dB: which trim at 100 % matches the phone at 10 of 16), 2 the songs
+     as today, 3 whole-app master variants M0-M4 on four songs at a -10 dB trim, 4 the piano experiment (the left hand on
+     the grand) on Jubilee and The Lizard Stroll. The sound is the app's own (tools/ab166/render.sh: tools/render.cjs, the
+     phone's real chain), processed after the app's chain by tools/ab166/build.py into calib-ab3.flac; the plan below is
+     written by build.py and read by tools/ab166/ab-analyze.py too. -->
+<style>
+  html,body{margin:0;min-height:100%;background:#1b1712;color:#f3e7cf;font-family:-apple-system,system-ui,sans-serif;text-align:center}
+  main{display:flex;flex-direction:column;align-items:center;padding:18px 16px 40px;box-sizing:border-box;gap:12px;max-width:620px;margin:0 auto}
+  h1{font-size:20px;font-weight:700;margin:4px 0 0;opacity:.9}
+  nav{display:flex;gap:8px}
+  nav button{font:600 17px -apple-system,system-ui,sans-serif;padding:10px 22px;border-radius:12px;border:2px solid #e7b14c;background:none;color:#e7b14c}
+  nav button.on{background:#e7b14c;color:#1b1712}
+  section{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+  #step{font-size:min(34vw,180px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  #what{font-size:24px;font-weight:600;min-height:1.3em}
+  #lvl{font-size:19px;opacity:.8;min-height:1.2em}
+  #bar{width:min(86vw,520px);height:10px;background:#3a3127;border-radius:6px;overflow:hidden}#bar>i{display:block;height:100%;width:0;background:#e7b14c}
+  .big{font:600 22px -apple-system,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#e7b14c;color:#1b1712}
+  .small{font:600 16px -apple-system,system-ui,sans-serif;padding:10px 18px;border-radius:12px;border:2px solid #6b5a43;background:#2a231b;color:#f3e7cf}
+  .small.on{border-color:#e7b14c;background:#4a3a24}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .v{font:800 28px -apple-system,system-ui,sans-serif;width:68px;height:68px;border-radius:16px;border:0;background:#3a3127;color:#f3e7cf}
+  .v.on{background:#e7b14c;color:#1b1712}
+  .v:disabled{opacity:.35}
+  p{max-width:560px;font-size:15px;line-height:1.45;opacity:.85;margin:0}
+  .legend{font-size:14px;opacity:.75;text-align:left;max-width:520px;line-height:1.5}
+  .card{width:100%;border:1px solid #4a3d2e;border-radius:14px;padding:14px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;align-items:center}
+  table{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:3px 10px;border-bottom:1px solid #3a3127}
+  #reveal{font-size:18px;min-height:1.4em;font-weight:600;color:#e7b14c}
+  .count #step{color:#ff7a59}
+  [hidden]{display:none!important}
+</style></head>
+</head>
+<body><main>
+  <h1>the library test</h1>
+  <nav><button id="tabRec" class="on">record</button><button id="tabListen">listen</button></nav>
+
+  <section id="rec">
+    <div id="step">·</div><div id="what">the library test</div><div id="lvl"></div><div id="bar"><i></i></div>
+    <div class="row"><button class="big" id="go">start</button></div>
+    <div class="row"><button class="small" id="check">level check</button></div>
+    <p id="note">Same setup as before: ring switch OFF, Do Not Disturb on, phone on the towel, the H4 10 cm from the
+      bottom grille. At 100 %, "level check" loops Jubilee plain so you can set the H4: peaks about −6 in Logic. Then don't
+      touch the H4's gain for any take. Start the recorder, press start, keep still. About <span id="mins">8</span> minutes.</p>
+  </section>
+
+  <section id="listen" hidden>
+    <div class="card">
+      <div class="row" id="parts"></div>
+      <div class="row" id="songs"></div>
+      <div class="row" id="vars"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card" id="blindCard">
+      <div style="font-weight:700">blind</div>
+      <p>Two versions of the song picked above as X and Y, shuffled. Play them as often as you like, then pick. It tells you which was which.</p>
+      <div class="row" id="pairs"></div>
+      <div class="row"><button class="v" id="pX" disabled>X</button><button class="v" id="pY" disabled>Y</button></div>
+      <div class="row"><button class="small" id="vX" disabled>X sounds better</button><button class="small" id="vS" disabled>same</button><button class="small" id="vY" disabled>Y sounds better</button></div>
+      <div id="reveal"></div>
+      <table id="tally"></table>
+      <div class="row"><button class="small" id="reset">clear the tally</button></div>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="plan">
+{"sr":48000,"file":"calib-ab3.flac","frames":16032000,"T":{"click":0.5,"clickDur":0.025,"clickDb":-44,"clickHz":2000,"lead":1.5,"pgap":0.6,"bgap":0.8,"silence":3.0,"start":2.0},"items":{"lad:A":{"off":12000,"n":480000,"dur":10.0,"label":"Jubilee plain","part":"ladder","v":"A","trim":0,"lufs":-18.18,"tp":-6.52},"lad:-6":{"off":504000,"n":480000,"dur":10.0,"label":"Jubilee -6 dB","part":"ladder","v":"-6","trim":-6,"lufs":-24.18,"tp":-12.52},"lad:-8":{"off":996000,"n":480000,"dur":10.0,"label":"Jubilee -8 dB","part":"ladder","v":"-8","trim":-8,"lufs":-26.18,"tp":-14.52},"lad:-10":{"off":1488000,"n":480000,"dur":10.0,"label":"Jubilee -10 dB","part":"ladder","v":"-10","trim":-10,"lufs":-28.18,"tp":-16.52},"lad:-12":{"off":1980000,"n":480000,"dur":10.0,"label":"Jubilee -12 dB","part":"ladder","v":"-12","trim":-12,"lufs":-30.18,"tp":-18.52},"lad:-14":{"off":2472000,"n":480000,"dur":10.0,"label":"Jubilee -14 dB","part":"ladder","v":"-14","trim":-14,"lufs":-32.18,"tp":-20.52},"lib:jubilee":{"off":2964000,"n":384000,"dur":8.0,"label":"Jubilee","part":"library","v":"today","song":"jubilee","lufs":-18.2,"tp":-6.52},"lib:tiki":{"off":3360000,"n":384000,"dur":8.0,"label":"Tiki","part":"library","v":"today","song":"tiki","lufs":-18.44,"tp":-7.4},"lib:ooh":{"off":3756000,"n":384000,"dur":8.0,"label":"Ooh La La La La","part":"library","v":"today","song":"ooh","lufs":-13.86,"tp":-4.08},"lib:whwaltz":{"off":4152000,"n":384000,"dur":8.0,"label":"Steel Burrito","part":"library","v":"today","song":"whwaltz","lufs":-19.7,"tp":-6.68},"lib:caper":{"off":4548000,"n":384000,"dur":8.0,"label":"The Lizard Stroll","part":"library","v":"today","song":"caper","lufs":-24.46,"tp":-11.8},"lib:onion":{"off":4944000,"n":384000,"dur":8.0,"label":"Onion Soup","part":"library","v":"today","song":"onion","lufs":-15.41,"tp":-6.0},"lib:funk":{"off":5340000,"n":384000,"dur":8.0,"label":"Funk","part":"library","v":"today","song":"funk","lufs":-18.19,"tp":-6.35},"mst:jubilee:M0":{"off":5736000,"n":384000,"dur":8.0,"label":"Jubilee","part":"master","v":"M0","song":"jubilee","gain":0.0,"lufs":-28.2,"tp":-16.52,"mud":0.0,"mid":0.0,"pres":0.0,"top":0.0},"mst:jubilee:M1":{"off":6132000,"n":384000,"dur":8.0,"label":"Jubilee","part":"master","v":"M1","song":"jubilee","gain":1.49,"lufs":-28.2,"tp":-15.8,"mud":-1.07,"mid":0.77,"pres":3.59,"top":2.0},"mst:jubilee:M2":{"off":6528000,"n":384000,"dur":8.0,"label":"Jubilee","part":"master","v":"M2","song":"jubilee","gain":2.76,"lufs":-28.2,"tp":-15.37,"mud":-0.73,"mid":0.66,"pres":3.9,"top":2.33,"gr_max":2.62,"gr_mean":1.05},"mst:jubilee:M3":{"off":6924000,"n":384000,"dur":8.0,"label":"Jubilee","part":"master","v":"M3","song":"jubilee","gain":1.49,"lufs":-28.2,"tp":-13.72,"mud":-5.51,"mid":3.0,"pres":6.39,"top":4.67},"mst:jubilee:M4":{"off":7320000,"n":384000,"dur":8.0,"label":"Jubilee","part":"master","v":"M4","song":"jubilee","gain":2.9,"lufs":-28.2,"tp":-13.51,"mud":-5.04,"mid":3.07,"pres":6.81,"top":5.13,"gr_max":2.84,"gr_mean":1.09},"mst:tiki:M0":{"off":7716000,"n":384000,"dur":8.0,"label":"Tiki","part":"master","v":"M0","song":"tiki","gain":0.0,"lufs":-28.44,"tp":-17.4,"mud":0.0,"mid":0.0,"pres":0.0,"top":0.0},"mst:tiki:M1":{"off":8112000,"n":384000,"dur":8.0,"label":"Tiki","part":"master","v":"M1","song":"tiki","gain":1.64,"lufs":-28.44,"tp":-17.06,"mud":-1.03,"mid":1.26,"pres":3.77,"top":2.59},"mst:tiki:M2":{"off":8508000,"n":384000,"dur":8.0,"label":"Tiki","part":"master","v":"M2","song":"tiki","gain":3.23,"lufs":-28.44,"tp":-16.83,"mud":-1.1,"mid":1.24,"pres":3.95,"top":2.7,"gr_max":2.69,"gr_mean":1.48},"mst:tiki:M3":{"off":8904000,"n":384000,"dur":8.0,"label":"Tiki","part":"master","v":"M3","song":"tiki","gain":1.64,"lufs":-28.44,"tp":-16.01,"mud":-6.15,"mid":5.03,"pres":6.28,"top":5.17},"mst:tiki:M4":{"off":9300000,"n":384000,"dur":8.0,"label":"Tiki","part":"master","v":"M4","song":"tiki","gain":3.19,"lufs":-28.44,"tp":-15.47,"mud":-6.01,"mid":5.0,"pres":6.36,"top":5.23,"gr_max":2.9,"gr_mean":1.41},"mst:ooh:M0":{"off":9696000,"n":384000,"dur":8.0,"label":"Ooh La La La La","part":"master","v":"M0","song":"ooh","gain":0.0,"lufs":-23.86,"tp":-14.08,"mud":0.0,"mid":0.0,"pres":0.0,"top":0.0},"mst:ooh:M1":{"off":10092000,"n":384000,"dur":8.0,"label":"Ooh La La La La","part":"master","v":"M1","song":"ooh","gain":0.21,"lufs":-23.86,"tp":-12.49,"mud":-2.04,"mid":0.37,"pres":2.42,"top":0.89},"mst:ooh:M2":{"off":10488000,"n":384000,"dur":8.0,"label":"Ooh La La La La","part":"master","v":"M2","song":"ooh","gain":2.19,"lufs":-23.86,"tp":-11.8,"mud":-2.05,"mid":0.33,"pres":2.38,"top":0.89,"gr_max":2.71,"gr_mean":1.85},"mst:ooh:M3":{"off":10884000,"n":384000,"dur":8.0,"label":"Ooh La La La La","part":"master","v":"M3","song":"ooh","gain":0.21,"lufs":-23.86,"tp":-11.57,"mud":-7.51,"mid":1.02,"pres":3.57,"top":2.2},"mst:ooh:M4":{"off":11280000,"n":384000,"dur":8.0,"label":"Ooh La La La La","part":"master","v":"M4","song":"ooh","gain":2.14,"lufs":-23.86,"tp":-11.08,"mud":-7.51,"mid":0.92,"pres":3.46,"top":2.13,"gr_max":2.72,"gr_mean":1.77},"mst:whwaltz:M0":{"off":11676000,"n":384000,"dur":8.0,"label":"Steel Burrito","part":"master","v":"M0","song":"whwaltz","gain":0.0,"lufs":-29.7,"tp":-16.68,"mud":0.0,"mid":0.0,"pres":0.0,"top":0.0},"mst:whwaltz:M1":{"off":12072000,"n":384000,"dur":8.0,"label":"Steel Burrito","part":"master","v":"M1","song":"whwaltz","gain":0.98,"lufs":-29.7,"tp":-16.52,"mud":-1.28,"mid":0.56,"pres":3.13,"top":1.7},"mst:whwaltz:M2":{"off":12468000,"n":384000,"dur":8.0,"label":"Steel Burrito","part":"master","v":"M2","song":"whwaltz","gain":2.34,"lufs":-29.7,"tp":-15.94,"mud":-1.15,"mid":0.58,"pres":3.07,"top":1.41,"gr_max":2.77,"gr_mean":1.1},"mst:whwaltz:M3":{"off":12864000,"n":384000,"dur":8.0,"label":"Steel Burrito","part":"master","v":"M3","song":"whwaltz","gain":0.98,"lufs":-29.7,"tp":-16.39,"mud":-4.84,"mid":1.62,"pres":5.39,"top":4.0},"mst:whwaltz:M4":{"off":13260000,"n":384000,"dur":8.0,"label":"Steel Burrito","part":"master","v":"M4","song":"whwaltz","gain":2.33,"lufs":-29.7,"tp":-15.69,"mud":-4.78,"mid":1.57,"pres":5.27,"top":3.63,"gr_max":2.61,"gr_mean":1.06},"pno:jubilee:R":{"off":13656000,"n":384000,"dur":8.0,"label":"Jubilee","part":"piano","v":"R","song":"jubilee","gain":0.0,"lufs":-28.2,"tp":-16.52,"mud":0.0,"mid":0.0,"pres":0.0,"top":0.0},"pno:jubilee:PL":{"off":14052000,"n":384000,"dur":8.0,"label":"Jubilee","part":"piano","v":"PL","song":"jubilee","gain":-11.38,"lufs":-28.2,"tp":-17.11,"mud":-0.77,"mid":-0.3,"pres":6.03,"top":1.08},"pno:jubilee:P":{"off":14448000,"n":384000,"dur":8.0,"label":"Jubilee","part":"piano","v":"P","song":"jubilee","gain":-11.97,"lufs":-28.2,"tp":-17.64,"mud":-1.35,"mid":-0.39,"pres":6.38,"top":0.62},"pno:caper:R":{"off":14844000,"n":384000,"dur":8.0,"label":"The Lizard Stroll","part":"piano","v":"R","song":"caper","gain":0.0,"lufs":-34.46,"tp":-21.8,"mud":0.0,"mid":0.0,"pres":0.0,"top":0.0},"pno:caper:PL":{"off":15240000,"n":384000,"dur":8.0,"label":"The Lizard Stroll","part":"piano","v":"PL","song":"caper","gain":-12.99,"lufs":-34.46,"tp":-22.11,"mud":-2.16,"mid":0.65,"pres":11.44,"top":0.23},"pno:caper:P":{"off":15636000,"n":384000,"dur":8.0,"label":"The Lizard Stroll","part":"piano","v":"P","song":"caper","gain":-14.5,"lufs":-34.46,"tp":-21.59,"mud":-2.92,"mid":2.43,"pres":11.14,"top":-0.66}},"blocks":[{"label":"trim ladder, down","part":"ladder","plays":["lad:A","lad:-6","lad:-8","lad:-10","lad:-12","lad:-14","lad:A"]},{"label":"trim ladder, up","part":"ladder","plays":["lad:A","lad:-14","lad:-12","lad:-10","lad:-8","lad:-6","lad:A"]},{"label":"the songs, as today","part":"library","plays":["lib:jubilee","lib:tiki","lib:ooh","lib:whwaltz","lib:caper","lib:onion","lib:funk"]},{"label":"Jubilee: master","part":"master","plays":["mst:jubilee:M0","mst:jubilee:M1","mst:jubilee:M2","mst:jubilee:M3","mst:jubilee:M4","mst:jubilee:M0"]},{"label":"Tiki: master","part":"master","plays":["mst:tiki:M0","mst:tiki:M2","mst:tiki:M3","mst:tiki:M4","mst:tiki:M1","mst:tiki:M0"]},{"label":"Ooh La La La La: master","part":"master","plays":["mst:ooh:M0","mst:ooh:M3","mst:ooh:M4","mst:ooh:M1","mst:ooh:M2","mst:ooh:M0"]},{"label":"Steel Burrito: master","part":"master","plays":["mst:whwaltz:M0","mst:whwaltz:M4","mst:whwaltz:M1","mst:whwaltz:M2","mst:whwaltz:M3","mst:whwaltz:M0"]},{"label":"Jubilee: piano","part":"piano","plays":["pno:jubilee:R","pno:jubilee:PL","pno:jubilee:P","pno:jubilee:R"]},{"label":"The Lizard Stroll: piano","part":"piano","plays":["pno:caper:R","pno:caper:PL","pno:caper:P","pno:caper:R"]}],"songs":{"jubilee":"Jubilee","tiki":"Tiki","ooh":"Ooh La La La La","whwaltz":"Steel Burrito","caper":"The Lizard Stroll","onion":"Onion Soup","funk":"Funk"},"master":["jubilee","tiki","ooh","whwaltz"],"piano":["jubilee","caper"],"steps":[-6,-8,-10,-12,-14],"trim":-10.0,"vnames":{"M0":"the trim alone (today, quieter)","M1":"+ EQ (mud dip, presence, air)","M2":"+ EQ + glue compression","M3":"+ EQ + fake low end","M4":"+ EQ + fake low end + glue","R":"Rhodes both hands (today)","PL":"piano left, Rhodes right","P":"piano both hands"},"mv":["M0","M1","M2","M3","M4"],"pv":["R","PL","P"],"pairs":{"master":[["M0","M2"],["M1","M3"],["M2","M4"]],"piano":[["R","PL"]]},"settings":{"eq":[["peaking",270.0,1.0,-3.0],["peaking",1400.0,1.4,2.5],["highshelf",9000.0,0.7,1.5]],"comp":{"ratio":2.0,"knee":6.0,"rms":0.01,"att":0.03,"relf":0.15,"rels":1.5,"atts":0.6,"maxgr":3.0,"topgr":3.0,"thr":{"jubilee":-29.61,"tiki":-31.3,"ooh":-26.58,"whwaltz":-30.48}},"E":0.393,"cap":-4.2}}
+</script>
+<script>
+// THE PLAN (tools/ab166/build.py writes it; tools/ab166/ab-analyze.py reads the same block and builds the same timeline)
+const PLAN = JSON.parse(document.getElementById('plan').textContent), T = PLAN.T, IT = PLAN.items;
+function schedule() {   // seconds from the first click of block 1; ab-analyze.py schedule() is the same
+  const S = []; let t = 0;
+  const count = label => { S.push({ kind: 'count', t, label }); t += T.lead; };
+  count('silence (the room)'); S.push({ kind: 'silence', t, dur: T.silence }); t += T.silence + T.bgap;
+  PLAN.blocks.forEach((b, bi) => { count(b.label);
+    b.plays.forEach((key, rep) => { S.push({ kind: 'play', t, key, block: bi, rep, n: b.plays.length, dur: IT[key].dur }); t += IT[key].dur + T.pgap; });
+    t += T.bgap - T.pgap; });
+  return { S, total: t };
+}
+const { S, total } = schedule();
+const $ = id => document.getElementById(id);
+$('mins').textContent = (total / 60).toFixed(1);
+let ctx = null, buf = null, playing = [];
+async function boot() {   // (in the tap: iOS wants the context made and resumed inside a gesture)
+  if (!ctx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: PLAN.sr });
+  }
+  await ctx.resume();
+  if (!buf) {
+    const r = await fetch(PLAN.file); if (!r.ok) throw new Error(PLAN.file + ' ' + r.status);
+    const ab = await r.arrayBuffer();
+    buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+  }
+}
+function stopAll() { for (const s of playing) try { s.stop(); } catch (e) { } playing = []; if (typeof on !== 'undefined' && on) { on = null; paint(); } }
+function playSeg(key, t) {   // one item exactly as built (every level is in the sound itself)
+  const seg = IT[key], src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination); src.start(t, seg.off / PLAN.sr, seg.n / PLAN.sr); playing.push(src); return src;
+}
+function playClick(t) { const o = ctx.createOscillator(), g = ctx.createGain(), a = Math.pow(10, T.clickDb / 20), d = T.clickDur; o.frequency.value = T.clickHz;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.003); g.gain.setValueAtTime(a, t + d - 0.003); g.gain.linearRampToValueAtTime(0, t + d);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.01); playing.push(o); }
+
+// ---- record: the whole run, on the audio clock
+let running = false;
+$('go').onclick = async () => {
+  if (running) return; stopAll(); checkOn = false; $('check').classList.remove('on');
+  $('go').disabled = true; $('go').textContent = 'loading…';
+  try { await boot(); } catch (e) { $('go').textContent = 'could not load: ' + e.message; return; }
+  try { await navigator.wakeLock.request('screen'); } catch (e) { }
+  running = true; $('go').hidden = true; $('check').hidden = true; $('note').textContent = 'Recording… keep still. The big number is the block.';
+  const t0 = ctx.currentTime + T.start;
+  for (const e of S) { const t = t0 + e.t;
+    if (e.kind === 'count') for (let k = 0; k < 3; k++) playClick(t + k * T.click);
+    else if (e.kind === 'play') playSeg(e.key, t); }
+  const blocks = S.filter(e => e.kind === 'count');
+  const tick = () => { const now = ctx.currentTime - t0;
+    if (now > total + 0.5) { $('step').textContent = '✓'; $('what').textContent = 'done: stop the recorder'; $('lvl').textContent = ''; running = false; return; }
+    let b = -1; for (let i = 0; i < blocks.length; i++) if (blocks[i].t <= now) b = i;
+    const cur = S.filter(e => e.kind === 'play' && e.t <= now && now < e.t + e.dur).pop();
+    document.body.classList.toggle('count', b >= 0 && now - blocks[b].t < T.lead);
+    $('step').textContent = b < 0 ? '·' : String(b + 1); $('what').textContent = b < 0 ? 'get ready' : blocks[b].label;
+    $('lvl').textContent = cur ? (IT[cur.key].part === 'library' ? IT[cur.key].label : 'take ' + (cur.rep + 1) + ' of ' + cur.n) : ''; $('bar').firstChild.style.width = Math.max(0, Math.min(100, 100 * now / total)) + '%';
+    requestAnimationFrame(tick); };
+  tick();
+};
+// the level check: Jubilee plain (the loudest thing in the run), round and round until tapped again
+let checkOn = false;
+$('check').onclick = async () => {
+  if (checkOn) { checkOn = false; stopAll(); $('check').classList.remove('on'); $('check').textContent = 'level check'; return; }
+  try { await boot(); } catch (e) { $('check').textContent = 'could not load'; return; }
+  checkOn = true; $('check').classList.add('on'); $('check').textContent = 'stop the level check';
+  const loop = () => { if (!checkOn) return; const s = playSeg('lad:A', ctx.currentTime + 0.05); s.onended = () => setTimeout(loop, 300); };
+  loop();
+};
+
+// ---- listen: a part, a song, a version
+const PARTS = { ladder: 'trim ladder', library: 'songs today', master: 'master', piano: 'piano' };
+let part = 'master', song = PLAN.master[0], on = null;
+const keysOf = (p, s) => p === 'ladder' ? ['lad:A'].concat(PLAN.steps.map(x => 'lad:' + x)) : p === 'library' ? Object.keys(PLAN.songs).map(k => 'lib:' + k)
+  : (p === 'master' ? PLAN.mv : PLAN.pv).map(v => (p === 'master' ? 'mst:' : 'pno:') + s + ':' + v);
+const vlabel = key => { const it = IT[key]; return it.part === 'ladder' ? (it.trim ? it.trim + ' dB' : 'plain') : it.part === 'library' ? it.label : it.v; };
+function paint() {
+  $('parts').innerHTML = ''; for (const p in PARTS) { const b = document.createElement('button'); b.className = 'small' + (p === part ? ' on' : ''); b.textContent = PARTS[p];
+    b.onclick = () => { part = p; if (p === 'master' && PLAN.master.indexOf(song) < 0) song = PLAN.master[0]; if (p === 'piano' && PLAN.piano.indexOf(song) < 0) song = PLAN.piano[0]; stopAll(); on = null; pair = null; setBlind(false); $('reveal').textContent = ''; paint(); }; $('parts').appendChild(b); }
+  const ss = part === 'master' ? PLAN.master : part === 'piano' ? PLAN.piano : [];
+  $('songs').innerHTML = ''; for (const s of ss) { const b = document.createElement('button'); b.className = 'small' + (s === song ? ' on' : ''); b.textContent = PLAN.songs[s];
+    b.onclick = () => { song = s; stopAll(); on = null; pair = null; setBlind(false); $('reveal').textContent = ''; paint(); }; $('songs').appendChild(b); }
+  $('vars').innerHTML = ''; for (const k of keysOf(part, song)) { const b = document.createElement('button'); const short = part === 'master' || part === 'piano';
+    b.className = short ? 'v' + (on === k ? ' on' : '') : 'small' + (on === k ? ' on' : ''); if (short && IT[k].v.length > 1) b.style.fontSize = '22px'; b.textContent = vlabel(k); b.onclick = () => audition(k); $('vars').appendChild(b); }
+  $('legend').innerHTML = part === 'master' ? PLAN.mv.map(v => '<b>' + v + '</b> ' + PLAN.vnames[v]).join('<br>') + '<br>All at the −10 dB trim, all at the same loudness.'
+    : part === 'piano' ? PLAN.pv.map(v => '<b>' + v + '</b> ' + PLAN.vnames[v]).join('<br>') + '<br>All at the −10 dB trim, all at the same loudness.'
+    : part === 'ladder' ? 'Jubilee plain, then turned down. Not loudness-matched: this is the volume trim.' : 'Each song as the app plays it today, at its real level.';
+  $('blindCard').hidden = !(part === 'master' || part === 'piano');
+  $('pairs').innerHTML = ''; if (!$('blindCard').hidden) { for (const [a, b] of PLAN.pairs[part]) addPair(a + ' or ' + b + '?', () => newPair(a, b)); addPair('any pair', () => { const vs = (part === 'master' ? PLAN.mv : PLAN.pv).slice(); const a = vs.splice(Math.floor(Math.random() * vs.length), 1)[0]; newPair(a, vs[Math.floor(Math.random() * vs.length)]); }); }
+}
+function addPair(label, fn) { const b = document.createElement('button'); b.className = 'small'; b.textContent = label; b.onclick = fn; $('pairs').appendChild(b); }
+async function audition(k) {
+  try { await boot(); } catch (e) { $('legend').textContent = 'could not load: ' + e.message; return; }
+  const was = on; stopAll(); checkOn = false; if (was === k) return;
+  on = k; const s = playSeg(k, ctx.currentTime + 0.03); s.onended = () => { if (playing.indexOf(s) >= 0 && on === k) { on = null; paint(); } }; paint();
+}
+// blind: two versions of one song as X and Y, shuffled; the pick is kept on the phone (localStorage) with the reveal
+const KEY = 'alajam.ab166';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+let pair = null, pOn = null;
+const pkey = (v) => (pair.part === 'master' ? 'mst:' : 'pno:') + pair.song + ':' + v;
+function tally() {
+  const L = load(), rows = {};
+  for (const r of L) { for (const v of r.pair) { const id = r.song + ' ' + v; rows[id] = rows[id] || [0, 0, 0]; }
+    const [x, y] = r.pair; if (r.pick === 'S') { rows[r.song + ' ' + x][1]++; rows[r.song + ' ' + y][1]++; } else { const w = r.pick === 'X' ? x : y, l = r.pick === 'X' ? y : x; rows[r.song + ' ' + w][0]++; rows[r.song + ' ' + l][2]++; } }
+  $('tally').innerHTML = '<tr><th></th><th>picked</th><th>same</th><th>not picked</th></tr>' + Object.keys(rows).sort().map(id => { const [s, v] = id.split(' '); return `<tr><td>${PLAN.songs[s]} <b>${v}</b></td><td>${rows[id][0]}</td><td>${rows[id][1]}</td><td>${rows[id][2]}</td></tr>`; }).join('') + `<tr><td colspan="4" style="opacity:.6">picks so far: ${L.length}</td></tr>`;
+}
+function setBlind(live) { for (const id of ['pX', 'pY', 'vX', 'vS', 'vY']) $(id).disabled = !live; }
+function newPair(a, b) {
+  stopAll(); if (Math.random() < 0.5) [a, b] = [b, a];
+  pair = { x: a, y: b, song, part }; pOn = null; $('reveal').textContent = PLAN.songs[song] + ': play X and Y'; setBlind(true);
+  $('pX').classList.remove('on'); $('pY').classList.remove('on');
+}
+async function blindPlay(w) {
+  if (!pair) return; try { await boot(); } catch (e) { return; }
+  stopAll(); $('pX').classList.remove('on'); $('pY').classList.remove('on'); if (pOn === w) { pOn = null; return; }
+  pOn = w; $('p' + w).classList.add('on'); const s = playSeg(pkey(w === 'X' ? pair.x : pair.y), ctx.currentTime + 0.03);
+  s.onended = () => { if (pOn === w) { pOn = null; $('p' + w).classList.remove('on'); } };
+}
+$('pX').onclick = () => blindPlay('X'); $('pY').onclick = () => blindPlay('Y');
+function pick(p) {
+  if (!pair) return; stopAll(); const L = load(); L.push({ pair: [pair.x, pair.y], pick: p, song: pair.song, part: pair.part, at: Date.now() }); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { }
+  $('reveal').textContent = `X was ${pair.x} (${PLAN.vnames[pair.x]}), Y was ${pair.y} (${PLAN.vnames[pair.y]})`; pair = null; setBlind(false); tally();
+}
+$('vX').onclick = () => pick('X'); $('vS').onclick = () => pick('S'); $('vY').onclick = () => pick('Y');
+$('reset').onclick = () => { if (confirm('Clear the blind tally?')) { try { localStorage.removeItem(KEY); } catch (e) { } tally(); } };
+// tabs
+function tab(w) { $('rec').hidden = w !== 'rec'; $('listen').hidden = w !== 'listen'; $('tabRec').classList.toggle('on', w === 'rec'); $('tabListen').classList.toggle('on', w === 'listen'); if (w === 'listen') { paint(); tally(); } }
+$('tabRec').onclick = () => { if (!running) tab('rec'); }; $('tabListen').onclick = () => { if (!running) { stopAll(); checkOn = false; $('check').classList.remove('on'); $('check').textContent = 'level check'; tab('listen'); } };
+$('step').title = `${S.filter(e => e.kind === 'count').length} blocks, ${Math.round(total)} s`;
+</script></body></html>
