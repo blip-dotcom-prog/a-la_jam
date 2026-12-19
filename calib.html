@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>à la jam · speaker test</title>
+<!-- dsp153 (Dec 18): the speaker calibration page (docs/handoffs/dsp153-calibration.md). Played on Henry's iPhone, recorded
+     by a mic (Zoom H4 into Logic, or the MacBook's mic), analysed by tools/dsp153/calib-analyze.py. Nothing of the app's
+     chain: the tones and the recordings go straight to the phone's speaker, so what's measured is the speaker (and iOS).
+     The timeline is fixed (SCHEDULE below; calib-analyze.py builds the same one): every block opens with three clicks. -->
+<style>
+  html,body{margin:0;height:100%;background:#1b1712;color:#f3e7cf;font-family:-apple-system,system-ui,sans-serif;text-align:center}
+  main{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100%;padding:24px;box-sizing:border-box;gap:14px}
+  #step{font-size:min(38vw,210px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  #what{font-size:26px;font-weight:600;min-height:1.3em}
+  #lvl{font-size:20px;opacity:.8;min-height:1.2em}
+  #bar{width:min(86vw,520px);height:10px;background:#3a3127;border-radius:6px;overflow:hidden}#bar>i{display:block;height:100%;width:0;background:#e7b14c}
+  button{font:600 22px -apple-system,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#e7b14c;color:#1b1712}
+  p{max-width:560px;font-size:16px;line-height:1.45;opacity:.85;margin:0}
+  .count #step{color:#ff7a59}
+</style></head>
+<body><main>
+  <div id="step">·</div><div id="what">speaker test</div><div id="lvl"></div><div id="bar"><i></i></div>
+  <button id="go">start</button>
+  <p id="note">Ring switch OFF (not silent), volume set, Do Not Disturb on, nothing else playing. Start the recorder first,
+    then press start. About 9 minutes. Keep the phone still and quiet.</p>
+</main>
+<script>
+// THE TIMELINE (seconds from the first click of block 1). calib-analyze.py repeats these numbers exactly
+const FREQS = [100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000];
+const LEVELS = [-36, -33, -30, -27, -24, -21, -18, -15, -12, -9, -6, -3, 0];        // dBFS (sine peak)
+const ILEVELS = [-24, -18, -12, -6, 0];                                                // dBFS (the recording's peak)
+const INSTR = [['rhodes', 'samples/rhodes/l3/', { D3: 'D3', G3: 'G3', F4: 'F4', B3: 'B3' }], ['wurli', 'samples/wurli/l3/', { D3: 'D3', G3: 'G3', F4: 'F4', B3: 'B3' }],
+  ['piano', 'samples/piano/v8/', { C3: 'C3', A3: 'A3', A2: 'A2', C4: 'C4' }], ['vibes', 'samples/vibraphone/v2/', null]];
+const ITEMS = [['note D3', [50]], ['note A3', [57]], ['chord F3 A3 C4', [53, 57, 60]]];
+const T = { click: 0.5, lead: 1.5, tone: 1.0, tgap: 0.3, bgap: 1.0, hold: 3.0, igap: 0.5, silence: 3.0 };
+function schedule() {
+  const S = []; let t = 0;
+  const block = (kind, label, items) => { S.push({ kind: 'count', t, label }); t += T.lead; for (const it of items) { S.push({ ...it, kind, t, label }); t += it.dur + it.gap; } t += T.bgap; };
+  for (const f of FREQS) block('tone', f + ' Hz', LEVELS.map(l => ({ f, l, dur: T.tone, gap: T.tgap })));
+  block('silence', 'silence (the room)', [{ dur: T.silence, gap: 0 }]);
+  for (const [name] of INSTR) for (const [lab, ms] of ITEMS) block('instr', name + ' · ' + lab, ILEVELS.map(l => ({ inst: name, ms, l, dur: T.hold, gap: T.igap })));
+  return { S, total: t };
+}
+const { S, total } = schedule();
+const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
+const NOTE = { C: 0, Cs: 1, D: 2, Ds: 3, E: 4, F: 5, Fs: 6, G: 7, Gs: 8, A: 9, As: 10, B: 11 };
+const midiOf = n => { const m = n.match(/^([A-G]s?)(\d)$/); return 12 * (+m[2] + 1) + NOTE[m[1]]; };
+let ctx, bufs = {};
+async function load(url) { const r = await fetch(url); if (!r.ok) throw new Error(url); const ab = await r.arrayBuffer(); return await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); }); }
+async function loadAll() {
+  for (const [name, dir, map] of INSTR) {
+    let files = map ? Object.values(map) : null;
+    if (!files) { files = ['F3', 'A3', 'C4', 'E4']; }
+    bufs[name] = [];
+    for (const f of files) { try { const b = await load(dir + f + '.mp3'); let pk = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i])); } bufs[name].push({ m: midiOf(f), b, pk }); } catch (e) { } }
+  }
+}
+// a note: the nearest recording, re-pitched; a chord: one per note, each scaled so the chord's peak is about the level
+function playInst(name, ms, l, t, dur) {
+  const set = bufs[name] || []; if (!set.length) return;
+  const g = ctx.createGain(), amp = Math.pow(10, l / 20) / Math.max(1, ms.length * 0.75); g.connect(ctx.destination);
+  for (const m of ms) { let best = set[0]; for (const s of set) if (Math.abs(s.m - m) < Math.abs(best.m - m)) best = s;
+    const src = ctx.createBufferSource(), v = ctx.createGain(); src.buffer = best.b; src.playbackRate.value = Math.pow(2, (m - best.m) / 12);
+    v.gain.setValueAtTime(amp / best.pk, t); v.gain.setValueAtTime(amp / best.pk, t + dur - 0.15); v.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(v).connect(g); src.start(t); src.stop(t + dur + 0.05); }
+}
+function playTone(f, l, t, dur) { const o = ctx.createOscillator(), g = ctx.createGain(), a = Math.pow(10, l / 20); o.frequency.value = f;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.01); g.gain.setValueAtTime(a, t + dur - 0.01); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02); }
+function playClick(t) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 2000; const a = 0.1;   // -20 dBFS, 15 ms
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.002); g.gain.setValueAtTime(a, t + 0.013); g.gain.linearRampToValueAtTime(0, t + 0.015); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.02); }
+const $ = id => document.getElementById(id);
+$('go').onclick = async () => {
+  $('go').disabled = true; $('go').textContent = 'loading…';
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 }); await ctx.resume();
+  try { await navigator.wakeLock.request('screen'); } catch (e) { }
+  await loadAll(); $('go').hidden = true; $('note').textContent = 'Recording… keep still. The big number is the step.';
+  const t0 = ctx.currentTime + 2; let step = 0;
+  for (const e of S) {
+    const t = t0 + e.t;
+    if (e.kind === 'count') for (let k = 0; k < 3; k++) playClick(t + k * T.click);
+    else if (e.kind === 'tone') playTone(e.f, e.l, t, e.dur);
+    else if (e.kind === 'instr') playInst(e.inst, e.ms, e.l, t, e.dur);
+  }
+  // the screen: the block's number big, what it is, the level now
+  const blocks = S.filter(e => e.kind === 'count');
+  const tick = () => { const now = ctx.currentTime - t0; if (now > total + 1) { $('step').textContent = '✓'; $('what').textContent = 'done: stop the recorder'; $('lvl').textContent = ''; return; }
+    let b = -1; for (let i = 0; i < blocks.length; i++) if (blocks[i].t <= now) b = i;
+    const cur = S.filter(e => e.kind !== 'count' && e.t <= now && now < e.t + e.dur).pop();
+    document.body.classList.toggle('count', b >= 0 && now - blocks[b].t < T.lead);
+    $('step').textContent = b < 0 ? '·' : String(b + 1); $('what').textContent = b < 0 ? 'get ready' : blocks[b].label;
+    $('lvl').textContent = cur && cur.l != null ? cur.l + ' dBFS' : ''; $('bar').firstChild.style.width = Math.max(0, Math.min(100, 100 * now / total)) + '%';
+    requestAnimationFrame(tick); };
+  tick();
+};
+$('step').title = `${S.filter(e => e.kind === 'count').length} steps, ${Math.round(total)} s`;
+</script></body></html>
