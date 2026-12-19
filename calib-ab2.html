@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>à la jam · held-note A/B</title>
+<!-- ab163 (Dec 19): the held-note A/B page (docs/handoffs/ab163.md). A TEST, not a change to the app. ab161's gentle
+     dip (B, kept here as the reference) was too small for Henry's ear to hear; this round tries bolder small-speaker
+     techniques, on held right-hand notes too (Henry: held notes buzz, held chords most). The sound is the app's own
+     (tools/ab163/render.sh: tools/render.cjs, the phone's real chain, Jubilee's Rhodes), processed after the app's chain
+     and loudness-matched by tools/ab163/build.py into calib-ab2.flac; the plan below is written by build.py and read by
+     tools/ab163/ab-analyze.py and tools/ab163/speaker-model.py too.
+       A today · B ab161's dip (-6 dB at 220 Hz) · E fake low end (150-315 Hz -12 dB, its 2nd-4th harmonics added at
+       300-1200 Hz) · F shorter body (150-400 Hz ducked as a note holds, after its first 150 ms) · G E + F
+     Record: three quiet clicks open each block, then A, the four variants, A again; normal and 12 dB down.
+     Listen: any item in A/B/E/F/G; blind: "A or G?" first (the boldest), or any pair (X/Y, shuffled, revealed after). -->
+<style>
+  html,body{margin:0;min-height:100%;background:#1b1712;color:#f3e7cf;font-family:-apple-system,system-ui,sans-serif;text-align:center}
+  main{display:flex;flex-direction:column;align-items:center;padding:18px 16px 40px;box-sizing:border-box;gap:12px;max-width:620px;margin:0 auto}
+  h1{font-size:20px;font-weight:700;margin:4px 0 0;opacity:.9}
+  nav{display:flex;gap:8px}
+  nav button{font:600 17px -apple-system,system-ui,sans-serif;padding:10px 22px;border-radius:12px;border:2px solid #e7b14c;background:none;color:#e7b14c}
+  nav button.on{background:#e7b14c;color:#1b1712}
+  section{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+  #step{font-size:min(34vw,180px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  #what{font-size:24px;font-weight:600;min-height:1.3em}
+  #lvl{font-size:19px;opacity:.8;min-height:1.2em}
+  #bar{width:min(86vw,520px);height:10px;background:#3a3127;border-radius:6px;overflow:hidden}#bar>i{display:block;height:100%;width:0;background:#e7b14c}
+  .big{font:600 22px -apple-system,system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:0;background:#e7b14c;color:#1b1712}
+  .small{font:600 16px -apple-system,system-ui,sans-serif;padding:10px 18px;border-radius:12px;border:2px solid #6b5a43;background:#2a231b;color:#f3e7cf}
+  .small.on{border-color:#e7b14c;background:#4a3a24}
+  .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .v{font:800 28px -apple-system,system-ui,sans-serif;width:68px;height:68px;border-radius:16px;border:0;background:#3a3127;color:#f3e7cf}
+  .v.on{background:#e7b14c;color:#1b1712}
+  .v:disabled{opacity:.35}
+  p{max-width:560px;font-size:15px;line-height:1.45;opacity:.85;margin:0}
+  .legend{font-size:14px;opacity:.75;text-align:left;max-width:520px;line-height:1.5}
+  .card{width:100%;border:1px solid #4a3d2e;border-radius:14px;padding:14px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;align-items:center}
+  table{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:3px 10px;border-bottom:1px solid #3a3127}
+  #reveal{font-size:18px;min-height:1.4em;font-weight:600;color:#e7b14c}
+  .count #step{color:#ff7a59}
+  [hidden]{display:none!important}
+</style></head>
+<body><main>
+  <h1>held-note A/B</h1>
+  <nav><button id="tabRec" class="on">record</button><button id="tabListen">listen</button></nav>
+
+  <section id="rec">
+    <div id="step">·</div><div id="what">held-note A/B</div><div id="lvl"></div><div id="bar"><i></i></div>
+    <div class="row"><button class="big" id="go">start</button></div>
+    <div class="row"><button class="small" id="check">level check</button></div>
+    <p id="note">Same setup as the speaker A/B: ring switch OFF, Do Not Disturb on, phone on the towel, the H4 10 cm from the
+      bottom grille. "Level check" loops the loudest part (the band) so you can set the H4: peaks about −6 in Logic. Then
+      start the recorder, press start, keep still. About <span id="mins">3</span> minutes.</p>
+  </section>
+
+  <section id="listen" hidden>
+    <div class="card">
+      <div class="row" id="items"></div>
+      <div class="row"><button class="small on" id="lv0">normal</button><button class="small" id="lv6">12 dB down</button></div>
+      <div class="row" id="vars"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:700">blind</div>
+      <p>Start with <b>A or G</b>: today against the boldest, as X and Y, shuffled, on the item and level picked above. Play them as often as you like, then pick. It tells you which was which. "Any pair" draws two of A B E F G.</p>
+      <div class="row"><button class="small on" id="pairAG">A or G?</button><button class="small" id="pair">any pair</button></div>
+      <div class="row"><button class="v" id="pX" disabled>X</button><button class="v" id="pY" disabled>Y</button></div>
+      <div class="row"><button class="small" id="vX" disabled>X sounds better</button><button class="small" id="vS" disabled>same</button><button class="small" id="vY" disabled>Y sounds better</button></div>
+      <div id="reveal"></div>
+      <table id="tally"></table>
+      <div class="row"><button class="small" id="reset">clear the tally</button></div>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="plan">
+{"sr":48000,"file":"calib-ab2.flac","frames":4573200,"items":[{"key":"low","label":"held right-hand C4","dur":4.335,"vars":{"A":{"off":12000,"n":208080,"gain":0.0,"lufs":-27.98,"tp":-17.21,"rattleband":0.0,"lows":0.0,"harm":0.0,"top":0.0,"sustain":0.0,"attack":0.0},"B":{"off":232080,"n":208080,"gain":4.66,"lufs":-27.98,"tp":-15.06,"rattleband":-0.24,"lows":-0.24,"harm":4.05,"top":4.65,"sustain":-0.24,"attack":-0.21},"E":{"off":452160,"n":208080,"gain":3.59,"lufs":-27.98,"tp":-12.63,"rattleband":-5.96,"lows":-5.96,"harm":19.23,"top":3.56,"sustain":-5.96,"attack":-5.85},"F":{"off":672240,"n":208080,"gain":2.25,"lufs":-27.98,"tp":-14.96,"rattleband":-8.9,"lows":-8.9,"harm":2.25,"top":2.25,"sustain":-9.75,"attack":2.25,"attacks":1,"duck_mean_db":-9.29},"G":{"off":892320,"n":208080,"gain":4.3,"lufs":-27.98,"tp":-11.91,"rattleband":-16.37,"lows":-16.37,"harm":19.94,"top":4.27,"sustain":-17.23,"attack":-5.14,"attacks":1,"duck_mean_db":-9.29}}},{"key":"high","label":"held right-hand F4","dur":4.335,"vars":{"A":{"off":1112400,"n":208080,"gain":0.0,"lufs":-28.67,"tp":-19.52,"rattleband":0.0,"lows":0.0,"harm":0.0,"top":0.0,"sustain":0.0,"attack":0.0},"B":{"off":1332480,"n":208080,"gain":2.31,"lufs":-28.67,"tp":-19.82,"rattleband":-1.43,"lows":-0.04,"harm":-0.03,"top":2.28,"sustain":-0.04,"attack":-0.04},"E":{"off":1552560,"n":208080,"gain":3.88,"lufs":-28.67,"tp":-17.69,"rattleband":-3.39,"lows":-0.92,"harm":-0.25,"top":3.67,"sustain":-0.92,"attack":-0.9},"F":{"off":1772640,"n":208080,"gain":2.14,"lufs":-28.67,"tp":-17.38,"rattleband":-4.95,"lows":-8.95,"harm":-8.82,"top":2.14,"sustain":-9.86,"attack":2.14,"attacks":1,"duck_mean_db":-9.31},"G":{"off":1992720,"n":208080,"gain":6.09,"lufs":-28.67,"tp":-15.48,"rattleband":-8.28,"lows":-9.78,"harm":-4.8,"top":5.87,"sustain":-10.7,"attack":1.3,"attacks":1,"duck_mean_db":-9.31}}},{"key":"chord","label":"held left-hand chord (F3 A3 C4)","dur":4.335,"vars":{"A":{"off":2212800,"n":208080,"gain":0.0,"lufs":-26.97,"tp":-14.7,"rattleband":0.0,"lows":0.0,"harm":0.0,"top":0.0,"sustain":0.0,"attack":0.0},"B":{"off":2432880,"n":208080,"gain":4.86,"lufs":-26.97,"tp":-13.78,"rattleband":-0.13,"lows":-0.09,"harm":3.36,"top":4.85,"sustain":-0.09,"attack":-0.11},"E":{"off":2652960,"n":208080,"gain":4.6,"lufs":-26.97,"tp":-12.99,"rattleband":-5.04,"lows":-1.73,"harm":17.41,"top":5.05,"sustain":-2.85,"attack":-4.48},"F":{"off":2873040,"n":208080,"gain":4.33,"lufs":-26.97,"tp":-10.37,"rattleband":-7.04,"lows":-6.82,"harm":2.23,"top":4.33,"sustain":-7.67,"attack":4.33,"attacks":1,"duck_mean_db":-9.3},"G":{"off":3093120,"n":208080,"gain":5.65,"lufs":-26.97,"tp":-12.06,"rattleband":-14.84,"lows":-2.96,"harm":18.54,"top":6.1,"sustain":-5.22,"attack":-3.43,"attacks":1,"duck_mean_db":-9.3}}},{"key":"band","label":"Jubilee: band + both hands","dur":5.0,"vars":{"A":{"off":3313200,"n":240000,"gain":0.0,"lufs":-18.3,"tp":-6.68,"rattleband":0.0,"lows":0.0,"harm":0.0,"top":0.0,"sustain":0.0,"attack":0.0},"B":{"off":3565200,"n":240000,"gain":2.28,"lufs":-18.3,"tp":-6.17,"rattleband":-2.72,"lows":-0.78,"harm":1.08,"top":2.26,"sustain":-1.09,"attack":-1.0},"E":{"off":3817200,"n":240000,"gain":3.13,"lufs":-18.3,"tp":-6.21,"rattleband":-6.5,"lows":-1.89,"harm":1.43,"top":3.09,"sustain":-3.21,"attack":-3.25},"F":{"off":4069200,"n":240000,"gain":1.55,"lufs":-18.3,"tp":-5.13,"rattleband":-1.38,"lows":-0.08,"harm":1.25,"top":1.55,"sustain":-0.95,"attack":1.55,"attacks":4,"duck_mean_db":-5.4},"G":{"off":4321200,"n":240000,"gain":3.62,"lufs":-18.3,"tp":-5.63,"rattleband":-8.84,"lows":-2.1,"harm":1.78,"top":3.58,"sustain":-4.68,"attack":-2.76,"attacks":4,"duck_mean_db":-5.4}}}],"T":{"click":0.5,"clickDur":0.025,"clickDb":-44,"clickHz":2000,"lead":1.5,"pgap":0.6,"bgap":0.8,"silence":3.0,"start":2.0},"levels":[0,-12],"orders":[["A","G","E","F","B","A"],["A","B","G","E","F","A"],["A","F","B","G","E","A"],["A","E","F","B","G","A"]],"vars":["A","B","E","F","G"],"names":{"A":"today","B":"ab161 dip, -6 dB at 220 Hz","E":"fake low end","F":"shorter body","G":"fake low end + shorter body"},"filters":{"B":"peaking 220 Hz -6 dB 1.07 oct","E":"peaking 220 Hz -12 dB 1.07 oct + harmonics 2-4 (0/-4/-8 dB) of 150-315 Hz, band-passed 300-1200 Hz, gain 0.393","F":"dynamic 245 Hz 1.42 oct: 0 dB for 150 ms after an attack, then -11.4 dB/s to -12 dB","G":"E cut + F duck on the dry signal, E harmonics added"}}
+</script>
+<script>
+// THE PLAN (tools/ab163/build.py writes it; tools/ab163/ab-analyze.py reads the same block and builds the same timeline)
+const PLAN = JSON.parse(document.getElementById('plan').textContent), T = PLAN.T;
+const VARS = PLAN.vars, NAMES = PLAN.names;
+function schedule() {   // seconds from the first click of block 1; ab-analyze.py schedule() is the same
+  const S = []; let t = 0, k = 0;
+  const count = label => { S.push({ kind: 'count', t, label }); t += T.lead; };
+  count('silence (the room)'); S.push({ kind: 'silence', t, dur: T.silence }); t += T.silence + T.bgap;
+  for (const it of PLAN.items) for (const level of PLAN.levels) {
+    const order = PLAN.orders[k++ % PLAN.orders.length]; count(it.label + (level ? ' · ' + level + ' dB' : ''));
+    order.forEach((v, rep) => { S.push({ kind: 'play', t, item: it.key, v, level, rep, dur: it.dur }); t += it.dur + T.pgap; });
+    t += T.bgap - T.pgap;
+  }
+  return { S, total: t };
+}
+const { S, total } = schedule();
+const LV = PLAN.levels[1];
+const ITEM = Object.fromEntries(PLAN.items.map(it => [it.key, it]));
+const $ = id => document.getElementById(id);
+$('mins').textContent = (total / 60).toFixed(1);
+let ctx = null, buf = null, playing = [];
+async function boot() {   // (in the tap: iOS wants the context made and resumed inside a gesture)
+  if (!ctx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: PLAN.sr });
+  }
+  await ctx.resume();
+  if (!buf) {
+    const r = await fetch(PLAN.file); if (!r.ok) throw new Error(PLAN.file + ' ' + r.status);
+    const ab = await r.arrayBuffer();
+    buf = await new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+  }
+}
+function stopAll() { for (const s of playing) try { s.stop(); } catch (e) { } playing = []; if (typeof on !== 'undefined' && on) { on = null; paint(); } }
+function playSeg(key, v, level, t) {   // one variant of one item, exactly as built (the level: a gain, nothing else)
+  const it = ITEM[key], seg = it.vars[v], src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = buf; g.gain.value = Math.pow(10, level / 20); src.connect(g).connect(ctx.destination);
+  src.start(t, seg.off / PLAN.sr, seg.n / PLAN.sr); playing.push(src); return src;
+}
+function playClick(t) { const o = ctx.createOscillator(), g = ctx.createGain(), a = Math.pow(10, T.clickDb / 20), d = T.clickDur; o.frequency.value = T.clickHz;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.003); g.gain.setValueAtTime(a, t + d - 0.003); g.gain.linearRampToValueAtTime(0, t + d);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.01); playing.push(o); }
+
+// ---- record: the whole run, on the audio clock
+let running = false;
+$('go').onclick = async () => {
+  if (running) return; stopAll(); checkOn = false; $('check').classList.remove('on');
+  $('go').disabled = true; $('go').textContent = 'loading…';
+  try { await boot(); } catch (e) { $('go').textContent = 'could not load: ' + e.message; return; }
+  try { await navigator.wakeLock.request('screen'); } catch (e) { }
+  running = true; $('go').hidden = true; $('check').hidden = true; $('note').textContent = 'Recording… keep still. The big number is the block.';
+  const t0 = ctx.currentTime + T.start;
+  for (const e of S) { const t = t0 + e.t;
+    if (e.kind === 'count') for (let k = 0; k < 3; k++) playClick(t + k * T.click);
+    else if (e.kind === 'play') playSeg(e.item, e.v, e.level, t); }
+  const blocks = S.filter(e => e.kind === 'count');
+  const tick = () => { const now = ctx.currentTime - t0;
+    if (now > total + 0.5) { $('step').textContent = '✓'; $('what').textContent = 'done: stop the recorder'; $('lvl').textContent = ''; running = false; return; }
+    let b = -1; for (let i = 0; i < blocks.length; i++) if (blocks[i].t <= now) b = i;
+    const cur = S.filter(e => e.kind === 'play' && e.t <= now && now < e.t + e.dur).pop();
+    document.body.classList.toggle('count', b >= 0 && now - blocks[b].t < T.lead);
+    $('step').textContent = b < 0 ? '·' : String(b + 1); $('what').textContent = b < 0 ? 'get ready' : blocks[b].label;
+    $('lvl').textContent = cur ? 'take ' + (cur.rep + 1) + ' of ' + PLAN.orders[0].length : ''; $('bar').firstChild.style.width = Math.max(0, Math.min(100, 100 * now / total)) + '%';
+    requestAnimationFrame(tick); };
+  tick();
+};
+// the level check: the band item, A, at the normal level, round and round until tapped again
+let checkOn = false;
+$('check').onclick = async () => {
+  if (checkOn) { checkOn = false; stopAll(); $('check').classList.remove('on'); $('check').textContent = 'level check'; return; }
+  try { await boot(); } catch (e) { $('check').textContent = 'could not load'; return; }
+  checkOn = true; $('check').classList.add('on'); $('check').textContent = 'stop the level check';
+  const it = PLAN.items[PLAN.items.length - 1];
+  const loop = () => { if (!checkOn) return; const s = playSeg(it.key, 'A', 0, ctx.currentTime + 0.05); s.onended = () => setTimeout(loop, 300); };
+  loop();
+};
+
+// ---- listen
+let cur = PLAN.items[0].key, lvl = 0, on = null;
+function paint() {
+  $('items').innerHTML = ''; for (const it of PLAN.items) { const b = document.createElement('button'); b.className = 'small' + (it.key === cur ? ' on' : ''); b.textContent = it.key; b.title = it.label; b.onclick = () => { cur = it.key; stopAll(); on = null; paint(); }; $('items').appendChild(b); }
+  $('vars').innerHTML = ''; for (const v of VARS) { const b = document.createElement('button'); b.className = 'v' + (on === v ? ' on' : ''); b.textContent = v; b.onclick = () => audition(v); $('vars').appendChild(b); }
+  $('lv0').classList.toggle('on', lvl === 0); $('lv6').classList.toggle('on', lvl === LV);
+  $('legend').innerHTML = ITEM[cur].label + '<br>' + VARS.map(v => '<b>' + v + '</b> ' + NAMES[v]).join(' · ') + '<br>All five at the same loudness.';
+}
+async function audition(v) {
+  try { await boot(); } catch (e) { $('legend').textContent = 'could not load: ' + e.message; return; }
+  const was = on; stopAll(); checkOn = false; if (was === v) return;
+  on = v; const s = playSeg(cur, v, lvl, ctx.currentTime + 0.03); s.onended = () => { if (playing.indexOf(s) >= 0 && on === v) { on = null; paint(); } }; paint();
+}
+$('lv0').onclick = () => { lvl = 0; paint(); }; $('lv6').onclick = () => { lvl = LV; paint(); };
+// blind: a pair of different variants, which is X shuffled; the pick is kept on the phone (localStorage) with the reveal
+const KEY = 'alajam.ab163';
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } };
+let pair = null, pOn = null;
+function tally() {
+  const L = load(), W = {}; for (const v of VARS) W[v] = [0, 0, 0];   // won, same, lost
+  for (const r of L) { const [x, y] = r.pair; if (r.pick === 'S') { W[x][1]++; W[y][1]++; } else { const w = r.pick === 'X' ? x : y, l = r.pick === 'X' ? y : x; W[w][0]++; W[l][2]++; } }
+  $('tally').innerHTML = '<tr><th></th><th>picked</th><th>same</th><th>not picked</th></tr>' + VARS.map(v => `<tr><td><b>${v}</b> ${NAMES[v]}</td><td>${W[v][0]}</td><td>${W[v][1]}</td><td>${W[v][2]}</td></tr>`).join('') + `<tr><td colspan="4" style="opacity:.6">picks so far: ${L.length}</td></tr>`;
+}
+function setBlind(live) { for (const id of ['pX', 'pY', 'vX', 'vS', 'vY']) $(id).disabled = !live; }
+function newPair(a, b) {
+  stopAll(); if (Math.random() < 0.5) [a, b] = [b, a];
+  pair = { x: a, y: b, item: cur, level: lvl }; pOn = null; $('reveal').textContent = ITEM[cur].key + (lvl ? ' · ' + (-lvl) + ' dB down' : '') + ': play X and Y'; setBlind(true);
+  $('pX').classList.remove('on'); $('pY').classList.remove('on');
+}
+$('pairAG').onclick = () => newPair('A', 'G');
+$('pair').onclick = () => { const vs = VARS.slice(); const a = vs.splice(Math.floor(Math.random() * vs.length), 1)[0]; newPair(a, vs[Math.floor(Math.random() * vs.length)]); };
+async function blindPlay(w) {
+  if (!pair) return; try { await boot(); } catch (e) { return; }
+  stopAll(); $('pX').classList.remove('on'); $('pY').classList.remove('on'); if (pOn === w) { pOn = null; return; }
+  pOn = w; $('p' + w).classList.add('on'); const s = playSeg(pair.item, w === 'X' ? pair.x : pair.y, pair.level, ctx.currentTime + 0.03);
+  s.onended = () => { if (pOn === w) { pOn = null; $('p' + w).classList.remove('on'); } };
+}
+$('pX').onclick = () => blindPlay('X'); $('pY').onclick = () => blindPlay('Y');
+function pick(p) {
+  if (!pair) return; stopAll(); const L = load(); L.push({ pair: [pair.x, pair.y], pick: p, item: pair.item, level: pair.level, at: Date.now() }); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { }
+  $('reveal').textContent = `X was ${pair.x} (${NAMES[pair.x]}), Y was ${pair.y} (${NAMES[pair.y]})`; pair = null; setBlind(false); tally();
+}
+$('vX').onclick = () => pick('X'); $('vS').onclick = () => pick('S'); $('vY').onclick = () => pick('Y');
+$('reset').onclick = () => { if (confirm('Clear the blind tally?')) { try { localStorage.removeItem(KEY); } catch (e) { } tally(); } };
+// tabs
+function tab(w) { $('rec').hidden = w !== 'rec'; $('listen').hidden = w !== 'listen'; $('tabRec').classList.toggle('on', w === 'rec'); $('tabListen').classList.toggle('on', w === 'listen'); if (w === 'listen') { paint(); tally(); } }
+$('tabRec').onclick = () => { if (!running) tab('rec'); }; $('tabListen').onclick = () => { if (!running) { stopAll(); checkOn = false; $('check').classList.remove('on'); $('check').textContent = 'level check'; tab('listen'); } };
+$('step').title = `${S.filter(e => e.kind === 'count').length} blocks, ${Math.round(total)} s`;
+</script></body></html>
