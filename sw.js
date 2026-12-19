@@ -6,8 +6,8 @@
 //   fonts         the Google fonts, the same way (so the lettering stays when offline)
 //   never         the visit counter (gc.zgo.at, goatcounter), Oura and anything else that isn't ours: not cached, not
 //                 even touched (no respondWith, the browser fetches them itself)
-const VERSION = "98b2a6636a";
-const PAGES = ["./","index.html","manifest.webmanifest","mobile.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/favicon-32.png","icons/phone-touch-icon.png","icons/phone-192.png"];                       // e.g. ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', …]
+const VERSION = "e0ca134721";
+const PAGES = ["./","index.html","mobile.html","manifest.webmanifest","mobile.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/favicon-32.png","icons/phone-touch-icon.png","icons/phone-192.png"];                       // e.g. ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', …]
 const PAGE_CACHE = 'alajam-page-' + VERSION;  // a new build, a new jar: the old one is thrown away on activate
 const SAMPLE_CACHE = 'alajam-samples-1';       // kept across builds (stale-while-revalidate keeps it fresh)
 const FONT_CACHE = 'alajam-fonts-1';
@@ -46,7 +46,11 @@ async function networkFirst(e) {
     if (r && r.ok && r.type === 'basic') e.waitUntil(c.put(q.url.split('?')[0].split('#')[0], r.clone()).catch(() => null));
     return r;
   } catch (err) {
-    const hit = await c.match(q, { ignoreSearch: true }) || (q.mode === 'navigate' ? await c.match('index.html', { ignoreSearch: true }) || await c.match('./') : null);
+    // (final151: the fallback is the page asked for, never the other one: offline, a phone page that wasn't kept yet was
+    // answered with index.html, which sends a phone on to mobile.html, which was answered with index.html… a reload loop,
+    // hundreds a second. Now mobile.html is kept on install too, and a phone page with no kept copy fails plainly)
+    const phone = /mobile\.html$/.test(new URL(q.url).pathname);
+    const hit = await c.match(q, { ignoreSearch: true }) || (q.mode === 'navigate' ? (phone ? await c.match('mobile.html', { ignoreSearch: true }) : await c.match('index.html', { ignoreSearch: true }) || await c.match('./')) : null);
     if (hit) return hit;
     throw err;
   }
