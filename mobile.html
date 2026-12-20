@@ -1531,7 +1531,7 @@ body.lidarr .m.portrait{column-gap:4px}
 body.lidarr .portrait .word.mpick.lidbtn{padding:3px 34px;min-width:150px}
 body.lidarr .portrait .lidbtn .lidart{display:flex;justify-content:center}
 body.lidarr .portrait .lidbtn .lidart svg{max-width:100%;height:auto}
-body.lidarr .portrait .mrec .recs{display:none}
+body.lidarr .portrait .mrec .recs{display:block;font-size:12px;margin-top:1px}   /* (Henry Dec 19 18:35: "no one's going to know how to use that unless they see keep the last 30 seconds") */
 body.lidstrip .vswitch .vnm{color:transparent}
 @keyframes ptrise{from{transform:translateY(104%) rotate(6deg)}72%{transform:translateY(-1.2%) rotate(-.5deg)}to{transform:none}}
 /* (qa114, Henry Dec 16: "It's not a quick, immediate fly up") it rises the moment the finger's down, with the lid's turn,
@@ -1960,6 +1960,8 @@ html:not(.oldlid) .m.lvlbeads:not(.portrait) .mriffbox:has(.mdots svg){margin-le
    its size (art.js full) and its ring with it, the bulbs on that rim; the ring's foot still clear of the switch's top.
    ?oldriffsize: as v192 */
 html:not(.oldriffsize):not(.oldrsw) .m.lvlrim:not(.portrait) .mrkbg{--rk:calc(var(--strip,62px) * .8);top:calc(50% - var(--strip,62px) * .11)}
+/* (Henry Dec 19 18:35) sideways too: the note under the jar, small */
+.m:not(.portrait):not(.kid) .mrec .recs{display:block!important;font-size:10.5px;white-space:normal;text-align:center;line-height:1.05}
 </style>
 </head>
 <body>
