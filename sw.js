@@ -6,7 +6,7 @@
 //   fonts         the Google fonts, the same way (so the lettering stays when offline)
 //   never         the visit counter (gc.zgo.at, goatcounter), Oura and anything else that isn't ours: not cached, not
 //                 even touched (no respondWith, the browser fetches them itself)
-const VERSION = "ca9460ff69";
+const VERSION = "3a1c105810";
 const PAGES = ["./","index.html","mobile.html","manifest.webmanifest","mobile.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/favicon-32.png","icons/phone-touch-icon.png","icons/phone-192.png"];                       // e.g. ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', …]
 const PAGE_CACHE = 'alajam-page-' + VERSION;  // a new build, a new jar: the old one is thrown away on activate
 const SAMPLE_CACHE = 'alajam-samples-1';       // kept across builds (stale-while-revalidate keeps it fresh)
@@ -32,6 +32,7 @@ self.addEventListener('fetch', e => {
   if (!u.pathname.startsWith(scope)) return;
   const rel = u.pathname.slice(scope.length);
   if (/(^|\/)api\//.test(rel) || /oura/i.test(rel)) return;
+  if (rel === 'jam.html') return;   // (boom222: a long boomerang's preview page, on to mobile.html: always the network's own, never a kept one)
   if (rel.startsWith('samples/')) { e.respondWith(swr(e, SAMPLE_CACHE)); return; }
   if (q.mode === 'navigate' || rel === '' || /\.html$/.test(rel)) { e.respondWith(networkFirst(e)); return; }
   if (rel === 'manifest.webmanifest' || /\.webmanifest$/.test(rel) || rel.startsWith('icons/')) e.respondWith(swr(e, PAGE_CACHE));
