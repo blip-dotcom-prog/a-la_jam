@@ -68,6 +68,7 @@ body.plum #stage{background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,11
 #tools{position:absolute;right:16px;bottom:14px;display:flex;gap:8px}
 #tools button,#meter{background:var(--paper);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;padding:2px 14px 4px}
 #wipe{font-weight:700}
+#camBtn{background:#DB5E98!important;color:#fff;font-weight:700}
 #mirror[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 #meter{position:absolute;left:16px;bottom:50px;border-color:var(--edge);color:var(--soft);font-size:16px;padding:1px 10px 2px;max-width:calc(100% - 32px);text-align:left}
 #tools{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px)}
@@ -88,7 +89,7 @@ button{-webkit-tap-highlight-color:transparent}
 </style>
 <button id="band" type="button" aria-pressed="true" hidden>band</button>
 <div id="opts"><button id="hands2" type="button" hidden title="Play with one hand or with two">one hand</button><button id="swap" type="button" hidden title="Choose which direction changes the pitch">pitch: near/far</button></div>
-<div id="tools"><button id="wipe" type="button" hidden>wipe</button><button id="mirror" type="button" aria-pressed="true" hidden title="Show or hide the camera picture">mirror</button></div>
+<div id="tools"><button id="camBtn" type="button" hidden>camera</button><button id="wipe" type="button" hidden>wipe</button><button id="mirror" type="button" aria-pressed="true" hidden title="Show or hide the camera picture">mirror</button></div>
 <button id="meter" type="button" hidden title="Tap to switch the hand reader between the graphics chip and the main chip"></button>
 <a id="home" href="./" hidden>‹ jam</a>
 <div id="modes" hidden>
@@ -114,7 +115,7 @@ let theme = PAPER, seeMe = false;
 function world() {
   seeMe = camOn && mirror[mode]; theme = seeMe ? PAPER : PLUM;
   video.classList.toggle('on', seeMe); document.body.classList.toggle('plum', theme.plum);
-  $('mirror').hidden = !started || !camOn; $('mirror').setAttribute('aria-pressed', mirror[mode]);
+  $('mirror').hidden = !started || !camOn; $('mirror').setAttribute('aria-pressed', mirror[mode]); $('camBtn').hidden = !started || camOn;
   $('meter').hidden = !seeMe;                                                 // the tracking numbers only show with the camera picture
   $('hands2').hidden = true; $('swap').hidden = true;                           // one hand only for now; pitch is height, strength is nearness
 }
@@ -134,7 +135,8 @@ function size() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
 }
-addEventListener('resize', size); size();
+addEventListener('resize', size); addEventListener('orientationchange', () => setTimeout(size, 200)); size();
+function fit() { const r = canvas.getBoundingClientRect(); if (Math.abs(r.width - W) > 0.5 || Math.abs(r.height - H) > 0.5) size(); }   // checked every frame, so nothing is ever drawn stretched
 
 /* ---------- sound: every pluck is made from scratch with Karplus-Strong. No samples. ---------- */
 let ac = null, master = null, out = null, verb = null, tap = null;
@@ -191,6 +193,7 @@ function startAudio() {
       master.connect(comp); master.connect(conv); conv.connect(wet); wet.connect(comp); comp.connect(ac.destination);
       out = comp; verb = conv; tap = ac.createAnalyser(); tap.fftSize = 2048; comp.connect(tap);
       silentLoop();
+      if (started) setTimeout(() => { if (mode === 'conduct') orchStart(); else setBand(bandOn); if (mode === 'theremin') thInit(); }, 0);   // the page opens silent (a browser's rule); the first touch brings the band in
     } catch (e) { ac = null; }
   }
   if (ac && ac.state !== 'running') ac.resume().catch(() => {});
@@ -1045,7 +1048,7 @@ function ladder(n) {                         // the theremin's pitch ladder: one
   if (n) (n.rest ? [n.m] : n.ms).forEach((m, k) => { const y = yOf(m), r = (k ? 5 : 7) + n.vol * (k ? 6 : 11); if (y < y1 - 8) return; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = DARK; ctx.lineWidth = k ? 2 : 3; if (n.rest) { ctx.globalAlpha = 0.6; ctx.stroke(); } else { ctx.fillStyle = k ? HANDC.R.light : HANDC.R.fill; ctx.fill(); ctx.stroke(); } ctx.globalAlpha = 1; });
 }
 function draw(now) {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  fit(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
   if (!started) { jarScene(now); return; }
   const coarse = matchMedia('(pointer:coarse)').matches, drawnHarp = mode === 'strings' && !seeMe;
   if (drawnHarp) {                                                           // hands go under the strings and are see-through, so you always see what you play
@@ -1163,6 +1166,13 @@ function jarScene(now) {
   }
 }
 $('touch').addEventListener('click', () => openJar(false));
+$('camBtn').addEventListener('click', async () => {      // the camera is asked for here, when you press this, and nowhere else
+  startAudio(); const b = $('camBtn'); b.textContent = 'asking…';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video.srcObject = stream; await video.play(); camOn = true; world();
+  } catch (e) { b.textContent = e && e.name === 'NotFoundError' ? 'no camera found' : 'camera not allowed'; setTimeout(() => { b.textContent = 'camera'; }, 2600); }
+});
 canvas.addEventListener('pointerup', e => { if (started || opening) return; const p = at(e), B = jarBox(); if (Math.abs(p.x - B.x) < B.w * 1.25 && Math.abs(p.y - B.y) < B.h * 1.25) openJar(true); });
 
 $('wipe').addEventListener('click', wipe);
@@ -1184,6 +1194,7 @@ function boot(d) { try { ((d && d.strings) || []).slice(0, MAXS).forEach(a => st
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 
 window.airStrings = { hands, openJar, jarBox, secPos, SECS, renderPluck, freqOf, noteFor, strings, snap, state: () => ({ mode, started, camOn, chip, readerState, fps, trackMs, thNow: thNow && { u: thNow.u, vol: thNow.vol, m: thNow.m, summit: thNow.summit, held: thNow.held }, audio: ac && ac.state, band: bandOn, step: stepN, oStep: oN, secs: SECS.map(c => c.id.slice(0, 4) + c.n).join(' '), sel: mSel === ALL ? 'all' : mSel ? mSel.id : null, lock: mLock, crashes: oCrashes, rest: !!(thNow && thNow.rest), notes: thNow ? thNow.ms.map(m => +m.toFixed(1)) : null, fingers: ['L', 'R'].map(k => hands[k] ? hands[k].fingers : null), peak: (() => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return +m.toFixed(3); })(), plum: theme.plum, seeMe, draft: !!draft, hands: ['L', 'R'].map(k => hands[k] && performance.now() - hands[k].seen < 300 ? (hands[k].pinch ? 'pinch' : 'open') : null) }) };
+begin();                                   // straight to the harp. Touch plays at once; the camera button turns your hands on.
 loadReader();
 </script>
 </body>
