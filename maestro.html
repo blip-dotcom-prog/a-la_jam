@@ -79,6 +79,8 @@ body.plum #stage{background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,11
 #opts button{background:var(--paper);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:20px;padding:2px 12px 4px}
 @media (pointer:coarse){#modes button,#band,#opts button,#tools button{min-height:40px}#opts{top:62px}}
 button{-webkit-tap-highlight-color:transparent}
+#home{position:absolute;left:14px;top:12px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;font-weight:700;padding:2px 14px 4px;text-decoration:none;min-height:30px}
+#home[hidden]{display:none}
 #band{position:absolute;right:16px;top:12px}
 #band[hidden]{display:none}
 #modes button,#band{background:var(--paper);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;padding:2px 14px 4px}
@@ -88,6 +90,7 @@ button{-webkit-tap-highlight-color:transparent}
 <div id="opts"><button id="hands2" type="button" hidden title="Play with one hand or with two">one hand</button><button id="swap" type="button" hidden title="Choose which direction changes the pitch">pitch: near/far</button></div>
 <div id="tools"><button id="wipe" type="button" hidden>wipe</button><button id="mirror" type="button" aria-pressed="true" hidden title="Show or hide the camera picture">mirror</button></div>
 <button id="meter" type="button" hidden title="Tap to switch the hand reader between the graphics chip and the main chip"></button>
+<a id="home" href="./" hidden>‹ jam</a>
 <div id="modes" hidden>
   <button id="mS" type="button" aria-pressed="true">harp</button>
   <button id="mT" type="button" aria-pressed="false">theremin</button>
@@ -757,6 +760,7 @@ const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,
 const hands = { L: null, R: null };
 let reader = null, readerKit = null, chip = '', readerState = 'loading';
 const LIVE = true;                        // true on the à la jam site: the harp is the only room open
+if (LIVE) document.getElementById('home').hidden = false;   // the way back to the jam
 let opening = null;
 let camOn = false, started = false, lastVT = -1, trackMs = 0, fps = 0, fCount = 0, fT0 = 0;
 
