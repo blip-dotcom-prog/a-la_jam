@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maestro's · à la jam</title>
+<meta name="claude:search" content="Air strings is a camera instrument you play with your hands, like a modern theremin or an air harp. Pinch with both hands and pull apart to draw a harp string that stays in the air, then strum it with a fingertip. A one-hand theremin mode raises the pitch as your hand moves toward the camera. Maestro mode lets you conduct: bring the violins, cellos, horns and timpani of a small synth orchestra in and out. It opens from a jar of Maestro's sauce. Drawn hands follow yours. It also works by touch or mouse.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Londrina+Solid&display=swap" rel="stylesheet">
+<style>
+:root{ /* one world: pencil on paper. The camera is a faint sketch, ink strings sit on top, the start card sits low on the left. */
+  --paper:#f4f1e8; --ink:#27221d; --soft:#857d70; --right:#e8558f; --left:#7a4fd0; --edge:#27221d2e;
+  --hand:"Caveat","Bradley Hand","Segoe Print",cursive; color-scheme:light }
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--hand);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--left);outline-offset:3px}
+body,body.plum{background:#3B1D47}
+body.plum #stage{background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,111,168,.14),transparent 55%,rgba(10,0,20,.45) 100%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:absolute;inset:0;overflow:hidden}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:grayscale(1) contrast(1.15) brightness(1.2);opacity:.42;mix-blend-mode:multiply;visibility:hidden}
+#cam.on{visibility:visible}
+#ink{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+</style>
+<div id="stage">
+  <video id="cam" playsinline muted></video>
+  <canvas id="ink" aria-label="The air where your strings hang"></canvas>
+</div>
+
+<style>
+#card h1,#card ol,#card .tip,#go{display:none}
+#card{position:absolute;left:0;right:0;bottom:max(14px,3vh);text-align:center;box-sizing:border-box;padding:0 16px;background:none;border:2.5px solid var(--ink);border-radius:26px 14px 30px 12px / 12px 28px 14px 26px;max-height:calc(100% - 32px);overflow:auto}
+#card h1{margin:0 0 4px;font-size:54px;line-height:1;font-weight:700;letter-spacing:.5px}
+#card ol{margin:10px 0 6px;padding-left:1.3em;font-size:25px;line-height:1.25}
+#card li::marker{color:var(--right);font-weight:700}
+.tip{margin:6px 0 0;font-size:21px;line-height:1.2;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 4px}
+#go,#touch{font-size:26px;font-weight:700;padding:6px 20px 8px;border:2.5px solid var(--ink);border-radius:18px 10px 20px 9px / 9px 20px 10px 18px;background:var(--right);color:#fff}
+#touch{background:transparent;color:#E3C3DE;font-weight:500;font-size:21px;border:0;text-decoration:underline;text-underline-offset:4px;padding:8px 14px}
+#card{border:0;border-radius:0;overflow:visible;max-height:none}
+#card .row{justify-content:center;margin:0}
+#go:active,#touch:active,#wipe:active{transform:translateY(2px)}
+#msg{margin:2px 0 0;font-size:18px;line-height:1.2;color:#B99BC0;min-height:1.2em}
+</style>
+<section id="card">
+  <h1>air strings</h1>
+  <ol>
+    <li>Pinch with both hands.</li>
+    <li>Pull apart. Let go. The string stays.</li>
+    <li>Strum it with a fingertip.</li>
+  </ol>
+  <p class="tip">Long string, low note. Fast finger, loud and bright. A band plays along. There are two more rooms: a one-hand theremin, and Maestro, an orchestra to conduct. The mirror button shows the camera.</p>
+  <div class="row">
+    <button id="go" type="button">Start the camera</button>
+    <button id="touch" type="button">no camera? play by touch</button>
+  </div>
+  <p class="tip" id="touchtip">By touch: two fingers draw a string. One finger strums.</p>
+  <p id="msg" role="status">warming up…</p>
+</section>
+
+<style>
+#tools{position:absolute;right:16px;bottom:14px;display:flex;gap:8px}
+#tools button,#meter{background:var(--paper);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;padding:2px 14px 4px}
+#wipe{font-weight:700}
+#mirror[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+#meter{position:absolute;left:16px;bottom:50px;border-color:var(--edge);color:var(--soft);font-size:16px;padding:1px 10px 2px;max-width:calc(100% - 32px);text-align:left}
+#tools{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 32px)}
+#modes{position:absolute;left:16px;top:12px;display:flex;gap:8px}
+@media (max-width:480px){#modes{left:10px;gap:5px}#modes button,#band{font-size:19px;padding:2px 9px 4px}body #band{right:10px;top:54px}#opts{left:10px;gap:5px}#opts button{font-size:18px;padding:2px 9px 4px}}
+@media (max-width:480px) and (pointer:coarse){body #band{top:62px}}
+#modes[hidden]{display:none}
+#opts{position:absolute;left:16px;top:54px;display:flex;gap:8px}
+#opts button{background:var(--paper);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:20px;padding:2px 12px 4px}
+@media (pointer:coarse){#modes button,#band,#opts button,#tools button{min-height:40px}#opts{top:62px}}
+button{-webkit-tap-highlight-color:transparent}
+#band{position:absolute;right:16px;top:12px}
+#band[hidden]{display:none}
+#modes button,#band{background:var(--paper);border:2px solid var(--ink);border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;padding:2px 14px 4px}
+#modes button[aria-pressed="true"],#band[aria-pressed="true"]{background:var(--ink);color:var(--paper);font-weight:700}
+</style>
+<button id="band" type="button" aria-pressed="true" hidden>band</button>
+<div id="opts"><button id="hands2" type="button" hidden title="Play with one hand or with two">one hand</button><button id="swap" type="button" hidden title="Choose which direction changes the pitch">pitch: near/far</button></div>
+<div id="tools"><button id="wipe" type="button" hidden>wipe</button><button id="mirror" type="button" aria-pressed="true" hidden title="Show or hide the camera picture">mirror</button></div>
+<button id="meter" type="button" hidden title="Tap to switch the hand reader between the graphics chip and the main chip"></button>
+<div id="modes" hidden>
+  <button id="mS" type="button" aria-pressed="true">harp</button>
+  <button id="mT" type="button" aria-pressed="false">theremin</button>
+  <button id="mC" type="button" aria-pressed="false">maestro</button>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const video = $('cam'), canvas = $('ink'), ctx = canvas.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const INK = css.getPropertyValue('--ink').trim(), SOFT = css.getPropertyValue('--soft').trim();
+const COL = { R: css.getPropertyValue('--right').trim(), L: css.getPropertyValue('--left').trim() };
+/* Two worlds. Paper: the camera picture as a faint sketch, with ink on top. Plum: the à la jam ground, everything drawn, the camera hidden. */
+const PAPER = { ink: INK, soft: SOFT, halo: '#f4f1e8', plum: false }, PLUM = { ink: '#F7E9D7', soft: '#E3C3DE', halo: '#3B1D47', plum: true };
+const DARK = '#2F2A27';                                                     // à la jam's ink line
+const HANDC = { R: { fill: '#DB5E98', light: '#F2A9C8', deep: '#8E2A5C' }, L: { fill: '#9C7BE6', light: '#C7B3F5', deep: '#3D2580' } };   // pink right hand, lavender left hand
+const JAMPINK = { fill: '#F7C9DD', hatch: '#EE6FA8' };
+const mirror = { strings: false, theremin: false, conduct: false };          // is the camera picture shown in this room?
+let theme = PAPER, seeMe = false;
+function world() {
+  seeMe = camOn && mirror[mode]; theme = seeMe ? PAPER : PLUM;
+  video.classList.toggle('on', seeMe); document.body.classList.toggle('plum', theme.plum);
+  $('mirror').hidden = !started || !camOn; $('mirror').setAttribute('aria-pressed', mirror[mode]);
+  $('meter').hidden = !seeMe;                                                 // the tracking numbers only show with the camera picture
+  $('hands2').hidden = true; $('swap').hidden = true;                           // one hand only for now; pitch is height, strength is nearness
+}
+
+/* ---------- the notes: 24 of them, from one 5-note scale (C, D, E flat, G, A flat) ---------- */
+const SEMIS = [0, 2, 3, 7, 8], NAMES = ['C', 'D', 'E♭', 'G', 'A♭'], NOTES = 24, BASE = 36; // lowest is C2
+const LMIN = 0.12, LMAX = 0.95;          // string length, as a share of the short side of the screen
+const MAXS = 12;                         // most strings in the air at once
+const freqOf = n => 440 * Math.pow(2, (BASE + 12 * Math.floor(n / 5) + SEMIS[n % 5] - 69) / 12);
+const nameOf = n => NAMES[n % 5] + (2 + Math.floor(n / 5));
+const noteFor = len => Math.round((1 - clamp((len / M - LMIN) / (LMAX - LMIN), 0, 1)) * (NOTES - 1)); // longer = lower
+
+let W = 1, H = 1, M = 1, dpr = 1;
+function size() {
+  const r = canvas.getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height); M = Math.min(W, H);
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+}
+addEventListener('resize', size); size();
+
+/* ---------- sound: every pluck is made from scratch with Karplus-Strong. No samples. ---------- */
+let ac = null, master = null, out = null, verb = null, tap = null;
+function renderPluck(freq, bright, sr) {
+  // A burst of noise goes round a short loop; a soft filter in the loop makes it ring down like a string.
+  const S = clamp(0.5 - 0.115 * Math.log2(freq / 260), 0.2, 0.5);       // loop filter blend (keeps high notes alive)
+  const t60 = clamp(7 - 1.0 * Math.log2(freq / 65), 1.6, 7);           // ring time: low notes long, high notes short
+  const rho = Math.pow(0.001, 1 / (freq * t60));
+  const target = sr / freq - S;                                         // loop length that gives the right pitch
+  const N = Math.max(2, Math.floor(target - 0.1)), d = target - N;      // whole part + a fine-tuning part
+  const C = (1 - d) / (1 + d);                                          // fine tuning (all-pass)
+  const len = Math.floor(Math.min(t60, 5) * sr), out = new Float32Array(len), line = new Float32Array(N);
+  const a = 0.06 + 0.7 * Math.pow(bright, 1.3);                         // a soft finger pluck; a faster finger adds more top
+  let y1 = 0, y2 = 0, mean = 0, peak = 1e-9;
+  for (let i = -N; i < N; i++) {                                        // (run-in so the filter has settled)
+    y1 += a * ((Math.random() * 2 - 1) - y1); y2 += a * (y1 - y2);
+    if (i >= 0) { line[i] = y2; mean += y2; }
+  }
+  const half = Math.floor(N / 2);                                       // plucked near the middle, like a harp: rounder, more hollow
+  if (half > 1) { const raw = Float32Array.from(line); mean = 0; for (let i = 0; i < N; i++) { line[i] = raw[i] - 0.55 * raw[(i + half) % N]; mean += line[i]; } }
+  mean /= N;
+  for (let i = 0; i < N; i++) { line[i] -= mean; peak = Math.max(peak, Math.abs(line[i])); }
+  for (let i = 0; i < N; i++) line[i] /= peak;
+  let idx = 0, xp = 0, apx = 0, apy = 0;
+  for (let n = 0; n < len; n++) {
+    const x = line[idx];
+    const lp = rho * ((1 - S) * x + S * xp); xp = x;
+    const y = C * lp + apx - C * apy; apx = lp; apy = y;
+    line[idx] = y; out[n] = x;
+    if (++idx >= N) idx = 0;
+  }
+  const fade = Math.min(len, Math.floor(0.05 * sr));
+  for (let i = 0; i < fade; i++) out[len - 1 - i] *= i / fade;
+  return out;
+}
+function room(sec) {                      // a small made-up room, so the strings are not bone dry
+  const sr = ac.sampleRate, n = Math.floor(sec * sr), b = ac.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.pow(1 - i / n, 2.6); }
+  }
+  return b;
+}
+function startAudio() {
+  if (!ac) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ac = new AC({ latencyHint: 'interactive' });
+      master = ac.createGain(); master.gain.value = 0.85;
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+      const conv = ac.createConvolver(); conv.buffer = room(1.7);
+      const wet = ac.createGain(); wet.gain.value = 0.2;
+      master.connect(comp); master.connect(conv); conv.connect(wet); wet.connect(comp); comp.connect(ac.destination);
+      out = comp; verb = conv; tap = ac.createAnalyser(); tap.fftSize = 2048; comp.connect(tap);
+      silentLoop();
+    } catch (e) { ac = null; }
+  }
+  if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+}
+function silentLoop() {                   // keeps iPhone sound on the media channel (so the side switch does not mute it)
+  try {
+    const n = 2205, b = new Uint8Array(44 + n), dv = new DataView(b.buffer);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+    dv.setUint16(22, 1, true); dv.setUint32(24, 22050, true); dv.setUint32(28, 22050, true); dv.setUint16(32, 1, true);
+    dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true); b.fill(128, 44);
+    const el = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    el.loop = true; el.setAttribute('playsinline', ''); el.play().catch(() => {});
+  } catch (e) {}
+}
+const cache = new Map();
+function bufferFor(note, level) {
+  const key = note * 8 + level; let b = cache.get(key);
+  if (!b) {
+    const data = renderPluck(freqOf(note), level / 4, ac.sampleRate);
+    b = ac.createBuffer(1, data.length, ac.sampleRate); b.getChannelData(0).set(data);
+    cache.set(key, b); if (cache.size > 40) cache.delete(cache.keys().next().value);
+  }
+  return b;
+}
+function hush(s, tc = 0.02) {
+  const v = s.voice; if (!v || !ac) return; s.voice = null;
+  try { v.g.gain.setTargetAtTime(0, ac.currentTime, tc); v.src.stop(ac.currentTime + tc * 8); } catch (e) {}
+}
+function pluck(s, vel, who, now) {
+  s.pluckT = now; s.amp = 0.25 + 0.75 * vel; s.who = who; s.played = true;
+  if (!ac || ac.state !== 'running') return;
+  hush(s);                                // the same string cannot ring twice at once
+  const src = ac.createBufferSource(); src.buffer = bufferFor(s.note, Math.round(vel * 4));
+  const g = ac.createGain(); g.gain.value = 0.14 + 0.62 * vel * vel + 0.1 * vel;
+  src.connect(g);
+  if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp((s.ax + s.bx) - 1, -1, 1) * 0.6; g.connect(p); p.connect(master); }
+  else g.connect(master);
+  src.start(); s.voice = { src, g };
+  src.onended = () => { if (s.voice && s.voice.src === src) s.voice = null; };
+}
+
+/* ---------- the band: a small 80s loop for the strings and the theremin to sit in. Working title: Neon Clothesline. ----------
+   100 beats a minute. Four chords, two bars each. Every note of the 5-note scale sounds right over all four.
+   Each part has its own lane: kick and bass low, a dark pad in the middle, hats on top. The player gets the top line. */
+const BPM = 100, STEP = 60 / BPM / 4, CH = [
+  { bass: 36, pad: [51, 55, 58, 62] },    // C minor 9
+  { bass: 32, pad: [48, 51, 55, 60] },    // A flat major 7
+  { bass: 39, pad: [53, 55, 58, 62] },    // E flat major 9
+  { bass: 34, pad: [53, 58, 60, 62] } ];  // B flat add 9
+let bandOn = true, band = null, bandTimer = 0, stepN = 0, stepT = 0;
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+function bandInit() {
+  if (band || !ac) return;
+  const bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
+  const send = ac.createGain(); send.gain.value = 0.45; send.connect(verb);
+  const hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = hiss.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  band = { bus, send, hiss };
+}
+function env(g, t, peak, a, hold, r) {
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a);
+  g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + r);
+}
+function kick(t) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
+  env(g, t, 0.9, 0.002, 0.03, 0.22); o.connect(g); g.connect(band.bus); o.start(t); o.stop(t + 0.32);
+}
+function hiss(t, dur, type, freq, peak, hold, rel, wet) {
+  const s = ac.createBufferSource(); s.buffer = band.hiss; s.loop = true;
+  const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.7;
+  const g = ac.createGain(); env(g, t, peak, 0.001, hold, rel);
+  s.connect(f); f.connect(g); g.connect(band.bus); if (wet) g.connect(band.send);
+  s.start(t, Math.random() * 0.5); s.stop(t + dur);
+}
+function snare(t, v) {                     // held, then cut short: the 80s gated snare
+  hiss(t, 0.3, 'bandpass', 1900, 0.5 * v, 0.11, 0.05, true);
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle';
+  o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(170, t + 0.08);
+  env(g, t, 0.32 * v, 0.001, 0.02, 0.09); o.connect(g); g.connect(band.bus); o.start(t); o.stop(t + 0.15);
+}
+const hat = (t, v, open) => hiss(t, open ? 0.3 : 0.08, 'highpass', 7500, 0.15 * v, open ? 0.06 : 0.005, open ? 0.16 : 0.035, false);
+function bass(t, m, dur) {
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.value = hz(m); f.type = 'lowpass'; f.Q.value = 5;
+  f.frequency.setValueAtTime(1300, t); f.frequency.exponentialRampToValueAtTime(380, t + 0.16);   // the buzz on top is what a phone speaker can play
+  env(g, t, 0.4, 0.004, dur, 0.07); o.connect(f); f.connect(g); g.connect(band.bus); o.start(t); o.stop(t + dur + 0.12);
+}
+function pad(t, notes, dur) {
+  const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.frequency.value = 950; f.Q.value = 0.7;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.055, t + 0.35);
+  g.gain.setValueAtTime(0.055, t + dur - 0.1); g.gain.linearRampToValueAtTime(0.0001, t + dur + 0.5);
+  f.connect(g); g.connect(band.bus); g.connect(band.send);
+  for (const m of notes) for (const dt of [-8, 8]) {
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = dt;
+    o.connect(f); o.start(t); o.stop(t + dur + 0.55);
+  }
+}
+const BASSLINE = { 0: [0, 3], 6: [0, 1.6], 8: [0, 1.6], 10: [12, 1.6], 14: [7, 1.6] };   // step: [notes above the root, length]
+function bandStep(n, t) {
+  const s = n % 16, bar = Math.floor(n / 16) % 8, ch = CH[Math.floor(bar / 2)];
+  if (s === 0 && bar % 2 === 0) pad(t, ch.pad, STEP * 32);
+  if (s === 0 || s === 8 || (s === 10 && bar % 2 === 1)) kick(t);
+  if (s === 4 || s === 12) snare(t + 0.006, 1);                                // a hair late, like a person
+  if (bar === 7 && s >= 14) snare(t, s === 14 ? 0.45 : 0.65);                  // a small fill before the loop comes round
+  if (s % 2 === 0) hat(t, (s % 4 === 0 ? 1 : 0.6) + (Math.random() - 0.5) * 0.15, s === 14 && bar % 2 === 1);
+  const b = BASSLINE[s]; if (b) bass(t, ch.bass + b[0], STEP * b[1]);
+}
+function bandRun() {
+  if (!band || !bandOn || ac.state !== 'running') return;
+  const now = ac.currentTime; if (stepT < now) stepT = now + 0.05;
+  while (stepT < now + 0.25) { bandStep(stepN++, stepT); stepT += STEP; }
+}
+function bandPlay(on) {
+  if (!started || !ac) return;
+  bandInit(); clearInterval(bandTimer);
+  const t = ac.currentTime; band.bus.gain.cancelScheduledValues(t);
+  if (on) { stepN = 0; stepT = t + 0.12; band.bus.gain.setTargetAtTime(0.5, t, 0.05); bandTimer = setInterval(bandRun, 40); bandRun(); }
+  else band.bus.gain.setTargetAtTime(0, t, 0.06);
+}
+function setBand(on) { bandOn = on; $('band').setAttribute('aria-pressed', on); bandPlay(on && mode !== 'conduct'); }
+
+/* ---------- the orchestra (conductor mode). An original piece in D minor, written so any section can come in or drop out at any moment. ----------
+   96 beats a minute, one chord a bar, eight bars: D minor, B flat, F, C, G minor, D minor, E diminished, A. Then round again.
+   Basses walk the roots. Cellos rock a broken chord. Violas hold the harmony. Violins carry the tune. Horns call. Timpani mark the bar and roll into the turn. */
+const O_STEP = 60 / 96 / 4;
+const OCH = [[2, 5, 9], [10, 2, 5], [5, 9, 0], [0, 4, 7], [7, 10, 2], [2, 5, 9], [4, 7, 10], [9, 1, 4]];   // root, third, fifth of each bar
+const TUNE = [
+  [[0, 74, 6], [6, 77, 2], [8, 81, 8]], [[0, 79, 6], [6, 77, 2], [8, 74, 8]], [[0, 72, 6], [6, 77, 2], [8, 81, 8]], [[0, 79, 6], [6, 76, 2], [8, 72, 8]],
+  [[0, 70, 6], [6, 74, 2], [8, 79, 8]], [[0, 77, 6], [6, 76, 2], [8, 74, 8]], [[0, 76, 6], [6, 79, 2], [8, 82, 8]], [[0, 81, 6], [6, 79, 2], [8, 76, 4], [12, 73, 4]]];
+const near = (pc, around) => { const m = around - (((around - pc) % 12) + 12) % 12; return around - m > 6 ? m + 12 : m; };   // that note name, closest to a pitch
+const up = (pc, from) => from + (((pc - from) % 12) + 12) % 12;                                                          // that note name, at or above a pitch
+const VOICE = {
+  violins: { type: 'sawtooth', cut: 2600, peak: 0.1, att: 0.07, rel: 0.12, vib: true, det: [-6, 7] },
+  violas: { type: 'sawtooth', cut: 1500, peak: 0.055, att: 0.25, rel: 0.3, vib: true, det: [-5, 6] },
+  cellos: { type: 'sawtooth', cut: 1150, peak: 0.12, att: 0.02, rel: 0.09, det: [-4, 4] },
+  basses: { type: 'sawtooth', cut: 520, peak: 0.24, att: 0.04, rel: 0.1, det: [0] },
+  horns: { type: 'sawtooth', cut: 900, peak: 0.13, att: 0.09, rel: 0.16, det: [-3, 3], sweep: true, q: 1.4 } };
+const SECS = ['violins', 'violas', 'cellos', 'basses', 'horns', 'timpani'].map(id => ({ id, n: 2, onAt: 0, bus: null, q: [], pulse: -1e9, runAt: -1e9, seed: Math.random() * 99 }));
+const SEC = Object.fromEntries(SECS.map(c => [c.id, c]));
+/* The orchestra as a seating chart, the way you pick a seat for a concert: a half circle of sections in tiers, pushed back from you.
+   You stand at the podium, bottom middle. Strings fill the near tier, left to right. Horns and timpani sit in the far tier. */
+const PIT = { violins: [0, 180, 136], violas: [0, 134, 91], cellos: [0, 89, 46], basses: [0, 44, 0], horns: [1, 152, 92], timpani: [1, 88, 28] };   // tier, from angle, to angle
+const RING = [[0.34, 0.66], [0.71, 1]];
+const FAMILY = { violins: ['#F49AC2', '#C2407E'], violas: ['#F49AC2', '#C2407E'], cellos: ['#F49AC2', '#C2407E'], basses: ['#F49AC2', '#C2407E'], horns: ['#C7B3F5', '#6A47C4'], timpani: ['#C7B3F5', '#6A47C4'] };
+function pit() {                            // sized to the screen: a phone held upright gets a taller half circle; a phone on its side gets a low, wide one
+  const tall = W < H ? 1.2 : 0.72, RX = Math.min(W * 0.47, (H - 196) / tall), RY = RX * tall;
+  return { cx: W / 2, cy: Math.min(Math.max(100 + RY, H * 0.5), H - 96), RX, RY };
+}
+const pitPt = (g, a, f) => [g.cx + Math.cos(a * Math.PI / 180) * g.RX * f, g.cy - Math.sin(a * Math.PI / 180) * g.RY * f];
+function secPos(c) { const g = pit(), [ring, a0, a1] = PIT[c.id], [ri, ro] = RING[ring], [x, y] = pitPt(g, (a0 + a1) / 2, (ri + ro) / 2); return { x, y, r: g.RX * (ro - ri) / 2 }; }
+const ALL = 'all';
+function aimAt(x, y) {                      // what a hand at this spot is pointing at: the podium (everyone), a section, or nothing. Near is enough.
+  const g = pit(), dx = (x - g.cx) / g.RX, dy = (g.cy - y) / g.RY, rad = Math.hypot(dx, dy), ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  if (rad < 0.25 && dy > -0.14) return ALL;
+  let best = null, bd = 1e9;
+  for (const c of SECS) {
+    const [ring, a0, a1] = PIT[c.id], [ri, ro] = RING[ring];
+    const d = (ang > a0 ? ang - a0 : ang < a1 ? a1 - ang : 0) / 40 + (rad < ri ? ri - rad : rad > ro ? rad - ro : 0) * 2.2;
+    if (d < bd) { bd = d; best = c; }
+  }
+  return bd < 0.3 ? best : null;
+}
+const secAt = (x, y) => { const a = aimAt(x, y); return a === ALL ? null : a; };
+let orch = null, oTimer = 0, oN = 0, oT = 0, oLive = false, oBeat = -1e9, oBeatI = 0, oBeatT = 0, oCrash = -1e9, oCrashes = 0;
+const oTaught = { sel: false, num: false, cut: false, all: false, stop: false, go: false };
+const LEVELG = [0, 0.3, 0.45, 0.62, 0.8, 1];   // how loud a group is at each intensity, 0 (silent) to 5 (everything)
+function orchInit() {
+  if (orch || !ac) return; bandInit();
+  const bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
+  const hall = ac.createGain(); hall.gain.value = 0.6; bus.connect(hall); hall.connect(verb);
+  const lfo = ac.createOscillator(), vib = ac.createGain(); lfo.frequency.value = 5.7; vib.gain.value = 8; lfo.connect(vib); lfo.start();
+  for (const c of SECS) { c.bus = ac.createGain(); c.bus.gain.value = 0; c.bus.connect(bus); }
+  orch = { bus, vib, beats: [] };
+}
+function bow(c, t, m, dur, v, loud = 1) {     // one bowed or blown note
+  const f = ac.createBiquadFilter(), g = ac.createGain(), pk = v.peak * loud; f.type = 'lowpass'; f.Q.value = v.q || 0.8;
+  if (v.sweep) { f.frequency.setValueAtTime(v.cut * 0.45, t); f.frequency.linearRampToValueAtTime(v.cut * (0.8 + 0.4 * loud), t + v.att * 1.6); } else f.frequency.value = v.cut;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pk, t + v.att);
+  g.gain.setValueAtTime(pk, Math.max(t + v.att, t + dur - 0.02)); g.gain.linearRampToValueAtTime(0.0001, t + dur + v.rel);
+  f.connect(g); g.connect(c.bus); c.q.push(t);
+  for (const dt of v.det) {
+    const o = ac.createOscillator(); o.type = v.type; o.frequency.value = hz(m); o.detune.value = dt;
+    if (v.vib) orch.vib.connect(o.detune);
+    o.connect(f); o.start(t); o.stop(t + dur + v.rel + 0.05);
+  }
+}
+function timp(c, t, m, v) {
+  const o = ac.createOscillator(), g = ac.createGain(), f0 = hz(m);
+  o.frequency.setValueAtTime(f0 * 1.6, t); o.frequency.exponentialRampToValueAtTime(f0, t + 0.035);
+  env(g, t, 0.7 * v, 0.002, 0.03, 0.55); o.connect(g); g.connect(c.bus); o.start(t); o.stop(t + 0.7);
+  const n = ac.createBufferSource(), lp = ac.createBiquadFilter(), ng = ac.createGain(); n.buffer = band.hiss; lp.type = 'lowpass'; lp.frequency.value = 420;
+  env(ng, t, 0.5 * v, 0.001, 0.01, 0.09); n.connect(lp); lp.connect(ng); ng.connect(c.bus); n.start(t, Math.random() * 0.5); n.stop(t + 0.15); c.q.push(t);
+}
+/* Each part is one idea written five ways, the way Ravel grows Bolero: the same music, more of it.
+   1 one long note · 2 and 3 the plain part · 4 the busy part · 5 the busy part, doubled. Louder at every step. */
+const tierOf = n => n <= 1 ? 0 : n <= 3 ? 1 : 2;
+function roll(c, t, m, v) { timp(c, t, m, v); timp(c, t + O_STEP / 2, m, v * 0.85); }          // two soft strokes a step: a rolling kettle drum
+function splash(c, t, v) {                 // a cymbal, played by the timpanist, so it rises and falls with that section
+  for (const [type, freq, peak, rel] of [['highpass', 4200, 0.42 * v, 1.5], ['bandpass', 8600, 0.3 * v, 1]]) {
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = band.hiss; n.loop = true;
+    f.type = type; f.frequency.value = freq; f.Q.value = 0.8; env(g, t, peak, 0.002, 0.02, rel);
+    n.connect(f); f.connect(g); g.connect(c.bus); n.start(t, Math.random() * 0.5); n.stop(t + rel + 0.1);
+  }
+  c.q.push(t);
+}
+const scaleOf = ch => [2, 4, 5, 7, 9, 10, ch[1] === 1 ? 1 : 0];                                  // D minor; C sharp over the A chord
+function runInto(top, ch, n) { const sc = scaleOf(ch), ns = []; let m = top; while (ns.length < n) { m--; if (sc.includes(((m % 12) + 12) % 12)) ns.unshift(m); } return ns; }   // n scale notes climbing to just under a note
+const PART = {
+  violins(c, t, s, bar, ch, n) {
+    const tr = tierOf(n);
+    if (tr === 2) {
+      for (const [st, m, len] of TUNE[bar]) if (st === s) { bow(c, t, m, len * O_STEP * 0.95, VOICE.violins); if (n === 5) bow(c, t, m + 12, len * O_STEP * 0.95, VOICE.violins, 0.75); }   // at 5 the tune sings an octave higher too
+      if (n === 5 && bar !== 7 && s >= 12) bow(c, t, runInto(TUNE[(bar + 1) % 8][0][1], ch, 4)[s - 12] + 12, O_STEP * 0.85, VOICE.violins, 0.7);                           // and a quick run climbs into every bar: the solo
+      if (n === 5 && s === 4) bow(c, t, near(ch[1], 86), O_STEP * 1.6, VOICE.violins, 0.5);                                                                                // with a little answer on beat two
+    }
+    else if (tr === 1) { if (s === 0) bow(c, t, near(ch[0], 74), 7.6 * O_STEP, VOICE.violas, 1.3); else if (s === 8) bow(c, t, near(ch[2], 74), 7.6 * O_STEP, VOICE.violas, 1.3); }
+    else if (s === 0) bow(c, t, near(ch[0], 74), 15.4 * O_STEP, VOICE.violas, 1.2);
+  },
+  violas(c, t, s, bar, ch, n) {
+    const tr = tierOf(n), a = near(ch[1], 62), b = near(ch[2], 62);
+    if (tr === 2) { if (s % 2 === 0) { bow(c, t, a, 1.5 * O_STEP, VOICE.cellos, 0.5); bow(c, t, b, 1.5 * O_STEP, VOICE.cellos, 0.5); if (n === 5 && s % 4 === 0) bow(c, t, near(ch[0], 67), 1.5 * O_STEP, VOICE.cellos, 0.5); } }
+    else if (s === 0) { bow(c, t, a, 15.4 * O_STEP, VOICE.violas); if (tr === 1) bow(c, t, b, 15.4 * O_STEP, VOICE.violas); }
+  },
+  cellos(c, t, s, bar, ch, n) {
+    const tr = tierOf(n), r = near(ch[0], 45), f = up(ch[2], r), th = up(ch[1], f);
+    if (tr === 2) { if (s % 2 === 0) bow(c, t, [r, f, th, f, r + 12, f, th, f][s / 2], 1.7 * O_STEP, VOICE.cellos); if (n === 5 && s % 8 === 0) bow(c, t, r - 12, 3.5 * O_STEP, VOICE.basses, 0.6); }
+    else if (tr === 1) { if (s % 4 === 0) bow(c, t, [r, f, r + 12, f][s / 4], 3.5 * O_STEP, VOICE.cellos); }
+    else if (s === 0) bow(c, t, r, 15 * O_STEP, VOICE.cellos, 0.9);
+  },
+  basses(c, t, s, bar, ch, n) {
+    const tr = tierOf(n), r = near(ch[0], 38);
+    if (tr === 0) { if (s === 0) bow(c, t, r, 15 * O_STEP, VOICE.basses); }
+    else if (tr === 1) { if (s === 0 || s === 8) bow(c, t, r, 7.2 * O_STEP, VOICE.basses); }
+    else if (s === 0) bow(c, t, r, 5.5 * O_STEP, VOICE.basses); else if (s === 8) bow(c, t, r, 3.5 * O_STEP, VOICE.basses); else if (s === 12) bow(c, t, up(ch[2], r), 3.5 * O_STEP, VOICE.basses); else if (n === 5 && s === 6) bow(c, t, r + 12, 1.7 * O_STEP, VOICE.basses);
+  },
+  horns(c, t, s, bar, ch, n) {
+    const tr = tierOf(n), r = near(ch[0], 55);
+    if (tr < 2) { if (s === 0 && bar % (tr ? 2 : 4) === 0) bow(c, t, r, 14 * O_STEP, VOICE.horns, 0.7); return; }
+    if (bar % 2 && bar !== 7 && n < 5) return;
+    if (s === 0) { bow(c, t, r, 5.6 * O_STEP, VOICE.horns); if (n === 5) bow(c, t, up(ch[2], r), 5.6 * O_STEP, VOICE.horns, 0.7); } else if (s === 6) bow(c, t, r, 1.8 * O_STEP, VOICE.horns); else if (s === 8) bow(c, t, up(ch[2], r), 7.6 * O_STEP, VOICE.horns);
+  },
+  timpani(c, t, s, bar, ch, n) {
+    const tr = tierOf(n), m = near(ch[0], 43);
+    if (tr === 0) { if (s === 0 && bar % 2 === 0) timp(c, t, m, 0.6); return; }
+    if (tr === 1) { if (s === 0) timp(c, t, m, 0.7); return; }
+    const turn = bar === 3 || bar === 7;                                         // the bars that lead back round
+    if (turn && s >= 8) { roll(c, t, m, 0.22 + (s - 8) * 0.1); return; }         // a long rolling kettle drum, swelling into the turn
+    if (n === 5 && !turn && s >= 12) { roll(c, t, m, 0.2 + (s - 12) * 0.12); return; }   // at 5: a short roll at the end of every bar
+    if (s === 0) { timp(c, t, m, 1); if ((bar === 0 || bar === 4) && n >= 4) splash(c, t, n === 5 ? 1 : 0.7); }   // a splash of cymbal where the phrase lands
+    else if (s === 6 && n === 5) timp(c, t, up(ch[2], m), 0.6);
+    else if (s === 8) { timp(c, t, m, 0.7); if (n === 5 && bar % 2) splash(c, t, 0.5); }
+    else if (s === 10 && n === 5) timp(c, t, up(ch[2], m), 0.55);
+  } };
+function crash() {                         // the timpanist's cymbal
+  if (!orch || !oLive) return; const t = ac.currentTime + 0.01;
+  for (const [type, freq, peak, rel] of [['highpass', 4200, 0.5, 1.7], ['bandpass', 8600, 0.35, 1.1], ['bandpass', 520, 0.25, 0.25]]) {
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = band.hiss; n.loop = true;
+    f.type = type; f.frequency.value = freq; f.Q.value = 0.8; env(g, t, peak, 0.002, 0.02, rel);
+    n.connect(f); f.connect(g); g.connect(orch.bus); n.start(t, Math.random() * 0.5); n.stop(t + rel + 0.1);
+  }
+  oCrash = performance.now(); oCrashes++; oTaught.all = true;
+}
+function orchStep(n, t) {
+  const s = n % 16, bar = Math.floor(n / 16) % 8;
+  if (s % 4 === 0) orch.beats.push({ t, i: s / 4 });
+  for (const c of SECS) if (c.n && t >= c.onAt - 0.001) PART[c.id](c, t, s, bar, OCH[bar], c.n);
+}
+function orchRun() {
+  if (!orch || !oLive || ac.state !== 'running') return;
+  const now = ac.currentTime; if (oT < now) oT = now + 0.05;
+  while (oT < now + 0.25) { orchStep(oN++, oT); oT += O_STEP; }
+}
+function orchStart() {
+  if (!started || !ac) return; orchInit(); clearInterval(oTimer);
+  for (const c of SECS) { c.n = 2; c.onAt = 0; c.bus.gain.value = LEVELG[2]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
+  const t = ac.currentTime; orch.bus.gain.cancelScheduledValues(t); orch.bus.gain.setTargetAtTime(0.8, t, 0.03);
+  oN = 0; oT = t + 0.15; oLive = true; mKey = null; mSel = null; mAim = null; mOK = false; mPointT = 0; oTimer = setInterval(orchRun, 40); orchRun();
+}
+function orchStop() { oLive = false; clearInterval(oTimer); if (orch) orch.bus.gain.setTargetAtTime(0, ac.currentTime, 0.08); }
+function setLevel(c, n) {
+  if (!oLive || c.n === n) return; c.n = n; const t = ac.currentTime;
+  c.bus.gain.cancelScheduledValues(t); c.bus.gain.setTargetAtTime(LEVELG[n], t, n ? 0.07 : 0.04);
+}
+function flourish(c) {                     // a run up into the group's next note
+  if (!oLive || performance.now() - c.runAt < 900) return; c.runAt = performance.now();
+  const t0 = Math.max(oT, ac.currentTime + 0.03), land = t0 + 4 * O_STEP, ch = OCH[Math.floor((oN + 4) / 16) % 8];
+  if (!c.n) { c.n = 2; c.bus.gain.cancelScheduledValues(ac.currentTime); c.bus.gain.setTargetAtTime(LEVELG[2], ac.currentTime, 0.01); }
+  if (c.id === 'timpani') { for (let i = 0; i < 8; i++) timp(c, t0 + i * O_STEP / 2, near(ch[0], 43), 0.2 + i * 0.08); timp(c, land, near(ch[0], 43), 1.1); }
+  else if (c.id === 'horns') { const r = near(ch[0], 55), ns = [r, up(ch[2], r), r + 12]; ns.forEach((m, i) => bow(c, t0 + i * O_STEP * 1.33, m, i < 2 ? O_STEP * 1.1 : O_STEP * 7, VOICE.horns, 1.25)); }
+  else {
+    const scale = [2, 4, 5, 7, 9, 10, ch[1] === 1 ? 1 : 0];                    // D minor; C sharp over the A chord
+    const top = near(ch[0], { violins: 84, violas: 70, cellos: 60, basses: 45 }[c.id]), ns = [top];
+    while (ns.length < 9) { let m = ns[0] - 1; while (!scale.includes(((m % 12) + 12) % 12)) m--; ns.unshift(m); }
+    ns.forEach((m, i) => bow(c, t0 + i * O_STEP / 2, m, i < 8 ? O_STEP * 0.55 : O_STEP * 3.6, VOICE[c.id], i < 8 ? 0.8 : 1.15));
+  }
+  c.onAt = land + O_STEP * 0.5; oTaught.cut = true;
+}
+/* Maestro. Four moves, and nothing else does anything:
+   POINT   move a hand near a section. After a moment it lights up. If it was silent, it wakes softly.
+   NUMBER  then show fingers. 1 is a whisper, 5 is everything. The section follows when the number changes. A fist is silence for that section.
+   STOP    both hands make the OK sign at once: everyone stops. This always works.
+   START   both hands point at once: everyone starts.
+   Point at the podium to give a number to everyone. Take your hands away and they carry on as you left them. */
+let mKey = null, mSel = null, mAim = null, mAimT = 0, mBase = null, mOK = false, mOKT = 0, mPointT = 0, mQuiet = -1e9, mTwo = false, mLock = false, mLast = null;   // built around one hand first
+const picked = () => mSel === ALL ? SECS : mSel ? [mSel] : [];
+function maestro(now) {
+  if (!oLive) return;
+  const live = k => hands[k] && now - hands[k].seen < 250, L = hands.L, R = hands.R, both = live('L') && live('R');
+  if (!mKey || !live(mKey)) mKey = live('R') ? 'R' : live('L') ? 'L' : null;       // the first hand in leads, left or right
+  if (mKey) mLast = mKey;
+  const h = mKey && hands[mKey], quiet = SECS.every(c => !c.n);
+  const stopAll = () => { SECS.forEach(c => setLevel(c, 0)); mSel = null; mLock = false; mQuiet = now; oTaught.stop = true; };
+  const startAll = () => { SECS.forEach(c => setLevel(c, 2)); oTaught.go = true; };
+  if (mTwo) {                                                                    // two hands: both OK = stop, both point = start
+    if (both && L.pinch && R.pinch) { if (!mOK) { mOK = true; stopAll(); } return; }
+    mOK = false;
+    if (both && pointing(L) && pointing(R)) { if (!mPointT) mPointT = now; else if (now - mPointT > 250 && quiet) startAll(); } else mPointT = 0;
+  } else if (h) {                                                                // one hand: an OK held for half a second = stop, a held point = start
+    if (h.pinch) { if (!mOKT) mOKT = now; else if (!mOK && now - mOKT > 500) { mOK = true; stopAll(); } return; }
+    mOK = false; mOKT = 0;
+    if (pointing(h) && quiet) { if (!mPointT) mPointT = now; else if (now - mPointT > 400 && now - mQuiet > 800) startAll(); } else mPointT = 0;
+  }
+  if (!h || h.pinch) return;
+
+  if (!mLock) {                                                                  // nothing tapped: the hand itself points
+    const a = aimAt(h.pts[9].x, h.pts[9].y);
+    if (a !== mAim) { mAim = a; mAimT = now; }
+    if (a && a !== mSel && now - mAimT > 280) {                                 // it lights up; the count starts fresh
+      mSel = a; mBase = null; h.fingers = undefined; h.fCand = -1; oTaught.sel = true;
+      if (now - mQuiet > 1200) picked().forEach(c => { if (!c.n && (a !== ALL || SECS.every(q => !q.n))) setLevel(c, 2); });   // pointing wakes a silent section
+    }
+    if (!a && now - mAimT > 600) mSel = null;
+  }
+  const n = fingersOf(h, now, 450);
+  if (mSel && n != null) {
+    if (mBase === 'apply') { mBase = n; picked().forEach(c => setLevel(c, n)); oTaught.num = true; }   // tapped with no hand in view: the first number you show is the answer
+    else if (mBase == null) mBase = n;                                         // the hand shape you arrived with only points
+    else if (n !== mBase) { mBase = n; picked().forEach(c => setLevel(c, n)); oTaught.num = true; }
+  }
+}
+function touchPick(a) {                    // a tap chooses a section (or the podium for everyone). It stays chosen until you tap it again or tap the paper.
+  mSel = a; mLock = !!a; oTaught.sel = oTaught.sel || !!a;
+  const h = mKey && hands[mKey], seen = h && performance.now() - h.seen < 300;
+  mBase = seen ? null : 'apply'; if (h) { h.fingers = undefined; h.fCand = -1; }
+}
+function wedge(g, c, grow = 0, f0 = 0, f1 = 1) {   // a section's shape, drawn a little unevenly; f0..f1 is a share of its depth (its rows of seats)
+  const [ring, a0, a1] = PIT[c.id], [ri, ro] = RING[ring], r0 = ri + (ro - ri) * f0 - grow, r1 = ri + (ro - ri) * f1 + grow, A0 = a0 + grow * 45, A1 = a1 - grow * 45, n = 10;
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / n, r1 * (1 + wob(c.seed, i) * 0.012)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  for (let i = n; i >= 0; i--) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / n, r0 * (1 + wob(c.seed + 9, i) * 0.012)); ctx.lineTo(x, y); }
+  ctx.closePath();
+}
+function scribble(x, y, span, col, alpha, gap, seed) {   // pencil hatching across a patch (clip first)
+  ctx.strokeStyle = col; ctx.lineCap = 'round';
+  for (let q = -span * 1.6, i = 0; q < span * 1.6; q += gap * (0.75 + (wob(seed, i) + 0.5) * 0.5), i++) { ctx.globalAlpha = alpha * (0.5 + (wob(seed + 3, i) + 0.5) * 0.5); ctx.lineWidth = 0.9 + (wob(seed + 5, i) + 0.5) * 1.2; ctx.beginPath(); ctx.moveTo(x + q, y + span); ctx.lineTo(x + q + span * 1.5, y - span); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+function orchDraw(now, coarse) {
+  const at = ac ? ac.currentTime : 0, g = pit(), lead = mKey && hands[mKey] && now - hands[mKey].seen < 400, line = theme.plum ? '#1A0820' : INK;
+  while (orch && orch.beats.length && orch.beats[0].t <= at) { const b = orch.beats.shift(); oBeat = now; oBeatI = b.i; oBeatT = b.t; }
+  const beat = Math.exp(-(now - oBeat) / 140), cr = Math.exp(-(now - oCrash) / 350), sel = lead || mLock ? mSel : null, all = sel === ALL;
+  ctx.fillStyle = theme.ink; ctx.globalAlpha = 0.25 + 0.6 * beat; ctx.beginPath(); ctx.arc(g.cx, 30, 5 + 5 * beat, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  if (cr > 0.02) { ctx.strokeStyle = '#F49AC2'; ctx.lineWidth = 3; ctx.globalAlpha = cr; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r1 = 16 + (1 - cr) * 40; ctx.beginPath(); ctx.moveTo(g.cx + Math.cos(a) * r1, 30 + Math.sin(a) * r1); ctx.lineTo(g.cx + Math.cos(a) * (r1 + 14), 30 + Math.sin(a) * (r1 + 14)); ctx.stroke(); } ctx.globalAlpha = 1; }
+  for (const c of SECS) {
+    while (c.q.length && c.q[0] <= at) { c.q.shift(); c.pulse = now; }
+    const p = secPos(c), k = c.n ? Math.exp(-(now - c.pulse) / 170) : 0, lit = all || sel === c, [fill, deep] = FAMILY[c.id], span = g.RX * 0.42;
+    if (lit) { ctx.save(); wedge(g, c, 0.05); ctx.clip(); scribble(p.x, p.y, span, '#F49AC2', 0.75, 5, c.seed + 20); ctx.restore(); }   // lit: a scribbled pink halo, not a glow
+    wedge(g, c); ctx.fillStyle = theme.plum ? '#55295F' : 'rgba(39,34,29,0.07)'; ctx.fill();                                              // empty seats
+    if (c.n) { ctx.save(); wedge(g, c, 0, 0, c.n / 5); ctx.clip(); ctx.fillStyle = fill; ctx.globalAlpha = 0.86 + 0.14 * k; ctx.fillRect(p.x - span * 2, p.y - span * 2, span * 4, span * 4); scribble(p.x, p.y, span, deep, 0.5 + 0.3 * k, 6.5, c.seed); ctx.restore(); }   // filled rows = how much they are giving
+    const [ring, a0, a1] = PIT[c.id], [ri, ro] = RING[ring];
+    ctx.strokeStyle = line; ctx.lineWidth = 1.1; ctx.globalAlpha = 0.4;                                                                   // the rows of seats
+    for (let r = 1; r < 5; r++) { ctx.beginPath(); for (let i = 0; i <= 10; i++) { const [x, y] = pitPt(g, a0 + (a1 - a0) * i / 10, (ri + (ro - ri) * r / 5) * (1 + wob(c.seed + r, i) * 0.008)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
+    ctx.globalAlpha = 0.45; ctx.lineWidth = 1.3; ctx.save(); ctx.translate(2, 1.5); wedge(g, c); ctx.stroke(); ctx.restore();           // the ink line, gone over twice
+    ctx.globalAlpha = 1; ctx.lineWidth = lit ? 3.6 : 2.3; ctx.lineJoin = 'round'; wedge(g, c); ctx.stroke();
+    label(c.id, p.x, p.y, Math.round(clamp(p.r * 0.48, 13, 27)), theme.ink, c.n ? 1 : 0.65);
+  }
+  const pod = () => { ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, 180 - i * 15, 0.2 * (1 + wob(77, i) * 0.02)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); };   // the podium
+  if (all) { ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.RX * 0.27, Math.PI, 2 * Math.PI); ctx.clip(); scribble(g.cx, g.cy - g.RY * 0.1, g.RX * 0.3, '#F49AC2', 0.75, 5, 61); ctx.restore(); }
+  pod(); ctx.fillStyle = theme.plum ? '#F7E9D7' : '#fff'; ctx.globalAlpha = all ? 1 : 0.85; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = line; ctx.lineWidth = all ? 3.4 : 2.3; ctx.stroke();
+  ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = theme.ink; ctx.globalAlpha = 0.8; ctx.fillText('everyone', g.cx, g.cy + 15); ctx.globalAlpha = 1;
+  {                                          // the beat, drawn the way a conductor moves: 1 down, 2 in, 3 out, 4 up. The ball travels it; move your hand with it.
+    const PT = [[g.cx, g.cy - g.RY * 0.075], pitPt(g, 166, 0.275), pitPt(g, 14, 0.275), pitPt(g, 90, 0.31)], ph = clamp((at - oBeatT) / (O_STEP * 4), 0, 1), e = ph * ph * (3 - 2 * ph);
+    ctx.strokeStyle = theme.ink; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.3; ctx.lineWidth = 2; ctx.setLineDash([3, 7]);
+    ctx.beginPath(); PT.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    PT.forEach(([x, y], i) => { const on = i === oBeatI; ctx.fillStyle = on ? '#F49AC2' : theme.ink; ctx.globalAlpha = on ? 1 : 0.5; ctx.beginPath(); ctx.arc(x, y, on ? 5 : 3.5, 0, 7); ctx.fill(); ctx.globalAlpha = 1; label(String(i + 1), x + (i === 1 ? -15 : i === 2 ? 15 : 0), y + (i === 3 ? -15 : i === 0 ? -16 : 0), 17, i === 0 ? '#2F2A27' : theme.ink, on ? 1 : 0.55); });
+    const [x0, y0] = PT[oBeatI], [x1, y1] = PT[(oBeatI + 1) % 4], sq = ph < 0.12 ? 0.7 : 1, br = clamp(g.RX * 0.024, 7, 13);
+    ctx.fillStyle = '#F49AC2'; ctx.strokeStyle = line; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e + (1 - sq) * br, br * (2 - sq), br * sq, 0, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (camOn) {
+    if (!oTaught.sel) return 'tap a section · or hold your hand over it';
+    if (!oTaught.num) return 'show a number, 1 to 5 · or slide up and down on it';
+    if (!oTaught.stop) return mTwo ? 'both hands make an OK sign · everyone stops' : 'hold an OK sign · everyone stops';
+    if (!oTaught.go) return mTwo ? 'both hands point · everyone starts' : 'hold a pointing finger · everyone starts';
+    return '';
+  }
+  if (!oTaught.num) return coarse ? 'press a section · slide up for more, down for less' : 'press a section · drag up for more, down for less';
+  return '';
+}
+
+/* ---------- theremin: one synth voice. Pitch = how near a hand is to the camera. Loudness = how high the other hand is. ---------- */
+let mode = 'strings', th = null, thNow = null, thTouch = null;
+const TH_LO = 48, TH_HI = 74, range = { lo: null, hi: null };
+const PALM = [[0,5],[0,9],[0,17],[5,17],[5,9],[9,13],[13,17]];
+function thInit() {
+  if (th || !ac) return;
+  const lfo = ac.createOscillator(), wobble = ac.createGain(); lfo.frequency.value = 5.6; wobble.gain.value = 9; lfo.connect(wobble);   // a little vibrato
+  const mix = ac.createGain(); mix.gain.value = 0.3;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 4;
+  const amp = ac.createGain(); amp.gain.value = 0;
+  const voices = [0, 1, 2, 3, 4].map(() => {                                  // five voices: one for each finger
+    const g = ac.createGain(); g.gain.value = 0; g.connect(mix);
+    const os = [-7, 9].map(dt => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = dt; wobble.connect(o.detune); o.connect(g); o.start(); return o; });
+    return { g, os };
+  });
+  const sub = ac.createOscillator(), subg = ac.createGain(); sub.type = 'sine'; subg.gain.value = 0.5; wobble.connect(sub.detune); sub.connect(subg); subg.connect(voices[0].g); sub.start(); lfo.start();
+  const echo = ac.createDelay(1), fb = ac.createGain(), dull = ac.createBiquadFilter(), ew = ac.createGain();   // an echo in time with the band
+  echo.delayTime.value = STEP * 3; fb.gain.value = 0.36; dull.type = 'lowpass'; dull.frequency.value = 2200; ew.gain.value = 0.3;
+  mix.connect(lp); lp.connect(amp); amp.connect(master); amp.connect(echo); echo.connect(dull); dull.connect(fb); fb.connect(echo); dull.connect(ew); ew.connect(master);
+  bandInit();                                // wind: a breath of noise that rises as your hand moves, and a whoosh when you throw
+  const air = ac.createBufferSource(), airF = ac.createBiquadFilter(), airG = ac.createGain(); air.buffer = band.hiss; air.loop = true;
+  airF.type = 'bandpass'; airF.frequency.value = 700; airF.Q.value = 1.4; airG.gain.value = 0; air.connect(airF); airF.connect(airG); airG.connect(master); airG.connect(echo); air.start();
+  th = { voices, sub, lp, amp, wobble, fb, airF, airG };
+}
+const VG = [1, 0.7, 0.6, 0.5, 0.45];
+const BRIGHT = [0, 0.45, 0.75, 1, 1.15, 1.35], SHAKE = [0, 6, 8, 10, 12, 14];   // 1 finger is pure and round; each finger more is brighter, wider, bigger
+function thSet(ms, vol, tone, summit) {
+  if (!th) return; const t = ac.currentTime;
+  if (!ms) { th.amp.gain.setTargetAtTime(0, t, 0.04); return; }
+  const n = ms.length, want = n === 1 ? 'triangle' : 'sawtooth';
+  th.voices[0].os.forEach(o => { if (o.type !== want) o.type = want; });
+  th.voices.forEach((v, k) => {
+    if (k < n) { const f = hz(ms[k]); v.os.forEach(o => o.frequency.setTargetAtTime(f, t, 0.03)); if (!k) th.sub.frequency.setTargetAtTime(f / 2, t, 0.03); }
+    v.g.gain.setTargetAtTime(k < n ? VG[k] : 0, t, 0.02);
+  });
+  const b = tone == null ? vol : tone;      // at the summit the sound opens right up: brighter, a wider shake, a longer echo
+  th.lp.frequency.setTargetAtTime(summit ? 7200 : 500 + b * b * 4200 * BRIGHT[n], t, summit ? 0.12 : 0.04);
+  th.wobble.gain.setTargetAtTime(summit ? 26 : SHAKE[n], t, 0.12); if (performance.now() - thThrowT > 1100) th.fb.gain.setTargetAtTime(summit ? 0.56 : n === 5 ? 0.46 : 0.36, t, 0.1);
+  th.amp.gain.setTargetAtTime((0.02 + 0.3 * vol) * (summit ? 1.2 : 1) * (n === 1 ? 1.5 : 1) / (1 + 0.22 * (n - 1)), t, 0.04);
+}
+function snap(m) {                         // nearest note of the 5-note scale
+  const oct = Math.floor(m / 12), pc = m - oct * 12; let best = 0, bd = 99;
+  for (const s of [...SEMIS, 12]) { const d = Math.abs(pc - s); if (d < bd) { bd = d; best = s; } }
+  return oct * 12 + best;
+}
+function reach(pts, world) {               // how big the hand looks on screen, divided by its real size: bigger = nearer
+  let a = 0, b = 0;
+  for (const [i, j] of PALM) { a += Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y); if (world) b += Math.hypot(world[i].x - world[j].x, world[i].y - world[j].y); }
+  return (world && b > 1e-6 ? a / b : a / 0.42) / M;
+}
+const SC = []; for (let m = 24; m <= 108; m++) if (SEMIS.includes(m % 12)) SC.push(m);     // every note of the scale, low to high
+const STACK = [0, 2, 4, 5, 7];                                                            // each extra finger adds a note this many scale steps up
+let thKey = null, thRested = false, thMany = false, thSecond = false, thSwap = true, thHold = null, thThrow = null, thThrowT = -1e9, thThrown = false, thTwo = false, thLast = null;
+function thUpdate(now) {                   // one hand plays everything. A second hand is an extra, never needed.
+  if (mode !== 'theremin' || !th) return;
+  const live = k => hands[k] && now - hands[k].seen < 250 && hands[k].lr != null;
+  if (!thKey || !live(thKey)) thKey = live('R') ? 'R' : live('L') ? 'L' : null;     // the first hand in is the playing hand, left or right
+  if (thKey) thLast = thKey;
+  const ph = thKey ? hands[thKey] : null, other = thKey === 'R' ? 'L' : 'R';
+  const oh = thTwo && ph && live(other) && now - hands[other].born > 350 ? hands[other] : null;   // a second hand only counts in two-hand play, once it has stayed a moment
+  const lift = h => clamp(1 - (h.pts[9].y / H - 0.15) / 0.65, 0, 1);
+  let u = null, vol = 0.65, tone = null, n = 1, x = W / 2, y = H / 2, held = false;
+  if (ph) {
+    if (range.lo == null) { range.lo = ph.lr - 0.4; range.hi = ph.lr + 0.4; }     // where your hand starts is the middle of the range
+    range.lo = Math.min(range.lo, ph.lr); range.hi = Math.max(range.hi, ph.lr);   // and the range grows to fit your reach
+    const nearness = clamp((ph.lr - range.lo) / ((range.hi - range.lo) * 0.85), 0, 1), height = lift(ph);   // the top arrives a little before your reach runs out
+    u = thSwap ? height : nearness;                                               // a true theremin: nearer = higher. (Swapped: up = higher.)
+    vol = Math.max(0.06, thSwap ? nearness : height);                             // and the other direction is loudness
+    const f = fingersOf(ph, now, 110, 60); n = f == null ? 1 : f;                 // fingers = how many notes and how bright; a fist = rest. It answers in a blink.
+    if (n === 0) thRested = true; if (n > 1) thMany = true;
+    if (oh) { tone = lift(oh); thSecond = true; }                                 // second hand, if there is one: up = brighter
+    x = ph.pts[9].x; y = ph.pts[9].y; thHold = { u, vol, n, x, y, t: now };
+    if (ph.mt && now - ph.mt < 200) {                                             // how fast the hand is moving, in screens a second
+      const dt = Math.max(1, now - ph.mt) / 1000, vx = (x - ph.mx) / M / dt, vy = (y - ph.my) / M / dt, sp = Math.hypot(vx, vy);
+      ph.sp = (ph.sp || 0) * 0.5 + sp * 0.5; const t = ac.currentTime, air = clamp((ph.sp - 0.25) / 2.5, 0, 1);
+      th.airG.gain.setTargetAtTime(n ? air * 0.13 : 0, t, 0.06); th.airF.frequency.setTargetAtTime(600 + air * 2600, t, 0.06);   // moving air
+      if (n && ph.sp > 2.3 && now - thThrowT > 550) {                             // a throw: a whoosh, and the note is flung into a long echo
+        thThrowT = now; thThrow = { x, y, vx: vx / sp, vy: vy / sp };
+        th.airG.gain.cancelScheduledValues(t); th.airG.gain.setValueAtTime(0.42, t); th.airG.gain.setTargetAtTime(0, t + 0.05, 0.16);
+        th.airF.frequency.cancelScheduledValues(t); th.airF.frequency.setValueAtTime(500, t); th.airF.frequency.exponentialRampToValueAtTime(4200, t + 0.28);
+        th.fb.gain.cancelScheduledValues(t); th.fb.gain.setValueAtTime(0.74, t); th.fb.gain.setTargetAtTime(0.36, t + 0.7, 0.3);
+      }
+    }
+    ph.mx = x; ph.my = y; ph.mt = now;
+  } else if (thTouch) { u = thTouch.u; vol = thTouch.v; x = u * W; y = (1 - vol) * H; }
+  else if (thHold && now - thHold.t < (thHold.u > 0.8 || thHold.vol > 0.8 ? 1600 : 450)) { ({ u, vol, n, x, y } = thHold); held = true; }   // the hand slipped out of sight: hold the note, longest at the top
+  if (!ph && th.airG) th.airG.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+  if (u == null) { thSet(null); thNow = null; return; }
+  const cont = TH_LO + u * (TH_HI - TH_LO), m = cont + (snap(cont) - cont) * 0.8;   // it slides, but leans toward notes of the scale
+  let bi = 0; for (let i = 1; i < SC.length; i++) if (Math.abs(SC[i] - m) < Math.abs(SC[bi] - m)) bi = i;
+  const bend = m - SC[bi], ms = STACK.slice(0, Math.max(1, n)).map(o => SC[bi + o] + bend), summit = n > 0 && u >= 0.97;
+  thSet(n === 0 ? null : ms, vol, tone, summit); thNow = { u, vol, m, ms, ph, oh, tone, rest: n === 0, summit, x, y, held, n };
+}
+function setMode(m) {
+  mode = m; $('mS').setAttribute('aria-pressed', m === 'strings'); $('mT').setAttribute('aria-pressed', m === 'theremin');
+  $('wipe').hidden = m !== 'strings'; draft = null; thTouch = null; tips.clear(); fingers.clear();
+  $('band').hidden = m === 'conduct'; $('mC').setAttribute('aria-pressed', m === 'conduct'); world();
+  if (m !== 'strings') strings.forEach(s => hush(s, 0.06));
+  if (m === 'theremin') { startAudio(); thInit(); range.lo = range.hi = null; thKey = null; } else { thSet(null); thNow = null; if (th) th.airG.gain.setTargetAtTime(0, ac.currentTime, 0.05); }
+  if (m === 'conduct') { startAudio(); bandPlay(false); orchStart(); } else { orchStop(); bandPlay(bandOn); }
+}
+
+/* ---------- strings ---------- */
+const strings = [];                       // ends are kept as shares of the screen, so they survive a turn of the phone
+let draft = null;                         // the string being pulled right now (in pixels)
+let everPlayed = false;
+const mk = (ax, ay, bx, by, note, now) => ({ ax, ay, bx, by, note, armAt: now + 350, last: 0, pluckT: -1e9, amp: 0, who: 'R', voice: null, seed: Math.random() * 999, played: false });
+function commit(d, now) {
+  const len = Math.hypot(d.bx - d.ax, d.by - d.ay);
+  if (len < LMIN * M * 0.7) return;       // too short to be a string
+  const s = mk(d.ax / W, d.ay / H, d.bx / W, d.by / H, noteFor(len), now);
+  strings.push(s);
+  if (strings.length > MAXS) hush(strings.shift(), 0.08);
+  pluck(s, 0.3, d.who || 'R', now); s.played = false;   // it twangs softly as you let go
+}
+function wipe() { strings.forEach(s => hush(s, 0.06)); strings.length = 0; draft = null; tips.clear(); }
+
+/* ---------- fingertips: a tip plays a string when it passes from one side of it to the other ---------- */
+const tips = new Map();
+function moveTip(key, x, y, now, who, mute) {
+  let tp = tips.get(key);
+  if (!tp || now - tp.t > 160) { tp = { x, y, t: now, sp: 0, sides: new Map() }; tips.set(key, tp); }
+  const dt = Math.max(1, now - tp.t) / 1000, speed = Math.hypot(x - tp.x, y - tp.y) / M / dt;
+  tp.sp = tp.sp * 0.4 + speed * 0.6;
+  const dead = Math.max(4, M * 0.008);    // a small dead zone, so a shaky finger does not chatter on the string
+  for (const s of strings) {
+    const ax = s.ax * W, ay = s.ay * H, bx = s.bx * W, by = s.by * H, L = Math.hypot(bx - ax, by - ay) || 1;
+    const sd = ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / L;
+    const m = tp.sides.get(s);
+    if (!m) { if (Math.abs(sd) > dead) tp.sides.set(s, { side: Math.sign(sd), x, y, sd }); continue; }
+    if (Math.abs(sd) <= dead) continue;
+    if (Math.sign(sd) === m.side) { m.x = x; m.y = y; m.sd = sd; continue; }
+    const t = m.sd / (m.sd - sd), cx = m.x + t * (x - m.x), cy = m.y + t * (y - m.y);
+    const u = ((cx - ax) * (bx - ax) + (cy - ay) * (by - ay)) / (L * L);
+    m.side = Math.sign(sd); m.x = x; m.y = y; m.sd = sd;
+    if (u > -0.03 && u < 1.03 && !mute && now >= s.armAt && now - s.last > 70) {
+      s.last = now; everPlayed = true;
+      pluck(s, Math.pow(clamp((Math.max(speed, tp.sp) - 0.15) / 4.5, 0, 1), 0.6), who, now);
+    }
+  }
+  tp.x = x; tp.y = y; tp.t = now;
+}
+
+/* ---------- counting fingers: the simplest thing a hand can say. A finger is up when its tip is well past its middle joint, measured from the wrist. ---------- */
+function fingerState(h) {                  // [thumb, index, middle, ring, little]: is each one up?
+  // A finger is up when it is straight (the angle at its middle joint, measured in 3D) and its tip is well out from the wrist.
+  // Each finger remembers its last answer: it takes a clearer signal to change it than to keep it, and two looks in a row. So it does not flicker.
+  const L = h.wl || h.pts, v = (a, b) => [L[a].x - L[b].x, L[a].y - L[b].y, (L[a].z || 0) - (L[b].z || 0)], len = u => Math.hypot(u[0], u[1], u[2]) || 1e-6;
+  const bend = (a, b, c) => { const u = v(a, b), w = v(c, b); return Math.acos(clamp((u[0] * w[0] + u[1] * w[1] + u[2] * w[2]) / (len(u) * len(w)), -1, 1)) * 180 / Math.PI; };   // 180 = straight
+  const was = h.fs || [], cnt = h.fc || (h.fc = [0, 0, 0, 0, 0]), thumb = len(v(4, 9)) / len(v(5, 17));    // the thumb: how far its tip is from the middle knuckle, in palm widths
+  const raw = [was[0] ? thumb > 0.86 : thumb > 1.02];
+  for (const [m, q, t] of [[5, 6, 8], [9, 10, 12], [13, 14, 16], [17, 18, 20]]) { const a = bend(m, q, t), out = len(v(t, 0)) / len(v(q, 0)); raw.push(was[raw.length] ? a > 115 && out > 1.08 : a > 132 && out > 1.2); }   // a relaxed open finger is bent to about 140; a curled one is under 100
+  return raw.map((r, i) => { if (r === !!was[i]) { cnt[i] = 0; return r; } if (++cnt[i] >= 2) { cnt[i] = 0; return r; } return !!was[i]; });
+}
+const countFingers = h => (h.fs || []).filter(Boolean).length;
+const pointing = h => { const f = h.fs || []; return !!f[1] && !f[2] && !f[3] && !f[4]; };   // the index finger out, the rest tucked
+function fingersOf(h, now, fistMs = 150, holdMs = 130) {  // the count only changes once it has held still for a moment; a fist must hold longer
+  const raw = countFingers(h); if (raw !== h.fCand) { h.fCand = raw; h.fSince = now; }
+  if (now - h.fSince >= (raw === 0 ? fistMs : holdMs)) h.fingers = raw;
+  return h.fingers;
+}
+
+/* ---------- hands from the camera (Google's MediaPipe hand landmarker: 21 points a hand) ---------- */
+const TIPS = [4, 8, 12, 16, 20];
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const hands = { L: null, R: null };
+let reader = null, readerKit = null, chip = '', readerState = 'loading';
+const LIVE = true;                        // true on the à la jam site: the harp is the only room open
+let opening = null;
+let camOn = false, started = false, lastVT = -1, trackMs = 0, fps = 0, fCount = 0, fT0 = 0;
+
+async function makeReader(want) {
+  const { HandLandmarker, files } = readerKit;
+  const opts = delegate => ({
+    baseOptions: { modelAssetBuffer: readerKit.model.slice(), delegate },
+    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  const order = want === 'CPU' ? ['CPU'] : ['GPU', 'CPU'];
+  for (const dgt of order) {
+    try { const r = await HandLandmarker.createFromOptions(files, opts(dgt)); try { reader && reader.close(); } catch (e) {} reader = r; chip = dgt; return; }
+    catch (e) { if (dgt === order[order.length - 1]) throw e; }
+  }
+}
+async function loadReader() {
+  try {
+    const mod = await import('./maestro/vision_bundle.mjs');
+    let model = null;                       // the model as a plain file where the site can serve one; otherwise packed as a script
+    if (LIVE) { try { const r = await fetch('maestro/hand_landmarker.task'); if (r.ok) model = new Uint8Array(await r.arrayBuffer()); } catch (e) {} }
+    if (!model) { const b64 = (await import('./maestro/hand_model.mjs')).default, bin = atob(b64); model = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) model[i] = bin.charCodeAt(i); }
+    readerKit = { HandLandmarker: mod.HandLandmarker, model, files: await mod.FilesetResolver.forVisionTasks('maestro/wasm') };
+    await makeReader(location.hash === '#cpu' ? 'CPU' : 'GPU');
+    readerState = 'ready'; if (!started) $('msg').textContent = '';
+  } catch (e) {
+    readerState = 'failed'; console.error('hand reader', e);
+    if (!started) $('msg').textContent = 'The camera part did not load here. You can still play by touch.';
+  }
+}
+function toPx(p) {                         // camera point -> screen point (mirrored, and cropped the way the picture is)
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480, sc = Math.max(W / vw, H / vh);
+  return { x: W - (p.x * vw * sc + (W - vw * sc) / 2), y: p.y * vh * sc + (H - vh * sc) / 2 };
+}
+function onHands(res, now) {
+  const lm = res.landmarks || [], hd = res.handedness || res.handednesses || [], wl = res.worldLandmarks || [];
+  let det = lm.slice(0, 2).map((l, i) => {
+    const pts = l.map(toPx);                                                  // the camera frame is not mirrored, so the model's "Left" is your right hand
+    return { pts, wl: wl[i], want: ((hd[i] && hd[i][0] && hd[i][0].categoryName) || 'Right') === 'Left' ? 'R' : 'L', span: Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) || 1 };
+  });
+  const gap2 = (a, b) => Math.hypot(a[9].x - b[9].x, a[9].y - b[9].y);
+  if (det.length > 1 && gap2(det[0].pts, det[1].pts) < 0.5 * Math.max(det[0].span, det[1].span)) det = [det[0]];   // one hand seen twice is one hand
+  // A hand keeps its place (and its colour) by staying close to where it just was. The left/right guess is only used when a hand first appears.
+  const live = k => hands[k] && now - hands[k].seen < 400, far = (d, k) => gap2(d.pts, hands[k].pts), keys = [];
+  if (det.length === 1) keys[0] = live('L') && live('R') ? (far(det[0], 'L') < far(det[0], 'R') ? 'L' : 'R') : live('L') ? 'L' : live('R') ? 'R' : det[0].want;
+  else if (det.length === 2) {
+    if (live('L') && live('R')) keys.push(...(far(det[0], 'L') + far(det[1], 'R') <= far(det[0], 'R') + far(det[1], 'L') ? ['L', 'R'] : ['R', 'L']));
+    else if (live('L') || live('R')) { const k = live('L') ? 'L' : 'R', o = k === 'L' ? 'R' : 'L'; keys.push(...(far(det[0], k) <= far(det[1], k) ? [k, o] : [o, k])); }
+    else { keys[0] = det[0].want; keys[1] = keys[0] === 'L' ? 'R' : 'L'; }
+  }
+  det.forEach((d, i) => {
+    const key = keys[i], pts = d.pts; let h = hands[key];
+    if (!h || now - h.seen > 400) h = hands[key] = { pinch: false, px: 0, py: 0, cool: 0, pts, seen: now, born: now, lr: null };
+    h.pts = pts; h.wl = d.wl; h.seen = now; h.fs = fingerState(h);
+    const lr = Math.log(Math.max(1e-6, reach(pts, d.wl))); h.lr = h.lr == null ? lr : h.lr + (lr - h.lr) * 0.35;
+    const gap = Math.hypot(pts[8].x - pts[4].x, pts[8].y - pts[4].y) / d.span, was = h.pinch;
+    if (!was && gap < 0.28) h.pinch = true; else if (was && gap > 0.45) { h.pinch = false; h.cool = now + 250; }
+    const mx = (pts[4].x + pts[8].x) / 2, my = (pts[4].y + pts[8].y) / 2;
+    if (h.pinch && was) { h.px += (mx - h.px) * 0.6; h.py += (my - h.py) * 0.6; } else { h.px = mx; h.py = my; }
+    if (mode !== 'strings') return;
+    const mute = h.pinch || now < h.cool;            // a pinching hand is pulling a string, not strumming
+    for (const t of TIPS) moveTip(key + t, pts[t].x, pts[t].y, now, key, mute);
+  });
+  if (mode === 'conduct') maestro(now);
+  if (mode !== 'strings') return;
+  const L = hands.L, R = hands.R, liveL = L && now - L.seen < 250, liveR = R && now - R.seen < 250;
+  if (liveL && liveR && L.pinch && R.pinch) {
+    if (!draft || draft.src !== 'hands') draft = { src: 'hands', who: 'R' };
+    draft.ax = L.px; draft.ay = L.py; draft.bx = R.px; draft.by = R.py;
+  } else if (draft && draft.src === 'hands') {
+    const blink = L && R && L.pinch && R.pinch && now - Math.min(L.seen, R.seen) < 600;  // a hand dropped out for a moment
+    if (!blink) { commit(draft, now); draft = null; }
+  }
+}
+function look(now) {
+  if (!camOn || !reader || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  const t0 = performance.now(); let res = null;
+  try { res = reader.detectForVideo(video, now); }
+  catch (e) { console.error('look', e); if (chip === 'GPU') { reader = null; makeReader('CPU').catch(() => { readerState = 'failed'; }); } return; }
+  const ms = performance.now() - t0; trackMs = trackMs ? trackMs * 0.9 + ms * 0.1 : ms;
+  onHands(res, now);
+  fCount++; if (now - fT0 > 1000) { fps = Math.round(fCount * 1000 / (now - fT0)); fCount = 0; fT0 = now; meter(); }
+}
+function meter() {
+  $('meter').textContent = camOn
+    ? (reader ? `hands ${['L', 'R'].filter(k => hands[k] && performance.now() - hands[k].seen < 400).length} · ${fps} looks a second · ${trackMs.toFixed(0)} ms each · ${chip}` : readerState === 'failed' ? 'hand reader did not load' : 'getting the hand reader ready…')
+    : 'touch only';
+}
+$('meter').addEventListener('click', () => {
+  if (!camOn || !readerKit) return;
+  const next = chip === 'GPU' ? 'CPU' : 'GPU'; reader = null; meter();
+  makeReader(next).then(meter).catch(() => makeReader('CPU').then(meter).catch(() => {}));
+});
+
+/* ---------- touch and mouse: the same instrument without a camera ---------- */
+const fingers = new Map();
+const at = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function touchDraft() {
+  const t = [...fingers.values()].filter(f => f.type === 'touch');
+  if (t.length >= 2) { draft = { src: 'touch', who: 'R', ax: t[0].x, ay: t[0].y, bx: t[1].x, by: t[1].y }; return; }
+  const mdown = [...fingers.values()].find(f => f.type !== 'touch');
+  if (mdown) draft = { src: 'touch', who: 'R', ax: mdown.sx, ay: mdown.sy, bx: mdown.x, by: mdown.y };
+}
+canvas.addEventListener('pointerdown', e => {
+  if (!started) return; e.preventDefault(); startAudio();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  const p = at(e); fingers.set(e.pointerId, { x: p.x, y: p.y, sx: p.x, sy: p.y, type: e.pointerType });
+  if (mode === 'theremin') { thTouch = { u: clamp(p.x / W, 0, 1), v: clamp(1 - p.y / H, 0, 1) }; return; }
+  if (mode === 'conduct') { const f = fingers.get(e.pointerId), a = aimAt(p.x, p.y); f.aim = a; f.slid = false; f.n0 = a === ALL ? Math.round(SECS.reduce((q, c) => q + c.n, 0) / SECS.length) : a ? a.n : 0; return; }
+  tips.delete('p' + e.pointerId); touchDraft();
+});
+canvas.addEventListener('pointermove', e => {
+  if (!started) return;
+  const p = at(e), now = performance.now(), f = fingers.get(e.pointerId);
+  if (f) { f.x = p.x; f.y = p.y; }
+  if (mode === 'theremin') { if (f) thTouch = { u: clamp(p.x / W, 0, 1), v: clamp(1 - p.y / H, 0, 1) }; return; }
+  if (mode === 'conduct') {                                                    // press and slide: up for more, down for less
+    if (f && f.aim) { if (Math.abs(f.sy - p.y) > 14 && !f.slid) { f.slid = true; touchPick(f.aim); } if (f.slid) { const n = clamp(f.n0 + Math.round((f.sy - p.y) / 26), 0, 5); (f.aim === ALL ? SECS : [f.aim]).forEach(c => setLevel(c, n)); oTaught.num = true; mBase = null; } }
+    return;
+  }
+  if (draft && draft.src === 'touch') { touchDraft(); return; }
+  if (f ? f.type === 'touch' : e.pointerType !== 'touch') moveTip('p' + e.pointerId, p.x, p.y, now, 'R', false);
+});
+function lift(e) {
+  if (!fingers.has(e.pointerId)) return;
+  if (mode === 'theremin') { fingers.delete(e.pointerId); if (!fingers.size) thTouch = null; return; }
+  if (mode === 'conduct') {
+    const f = fingers.get(e.pointerId); fingers.delete(e.pointerId);
+    if (!f.slid) touchPick(f.aim && !(mLock && mSel === f.aim) ? f.aim : null);                     // tap = choose it; tap it again, or the paper, to let go
+    return;
+  }
+  if (draft && draft.src === 'touch') { commit(draft, performance.now()); draft = null; fingers.clear(); tips.clear(); return; }
+  fingers.delete(e.pointerId); tips.delete('p' + e.pointerId);
+}
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- drawing (canvas 2D) ---------- */
+const frac = v => v - Math.floor(v), wob = (seed, k) => frac(Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) - 0.5;
+function drawString(ax, ay, bx, by, note, now, s) {
+  const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+  const low = 1 - note / (NOTES - 1), wide = 1.5 + low * 3.3;
+  let A = 0, glow = 0, t = 0;
+  if (s) { t = (now - s.pluckT) / 1000; const tau = 0.45 + low * 1.5; A = s.amp * Math.min(20, 5 + L * 0.03) * Math.exp(-t / tau); glow = clamp(s.amp * Math.exp(-t / (tau * 0.7)), 0, 1); }
+  const fv = 6 + note * 0.45, seed = s ? s.seed : 1;
+  ctx.beginPath();
+  for (let k = 0; k <= 22; k++) {
+    const u = k / 22, env = Math.sin(Math.PI * u);
+    const off = env * (A * Math.sin(2 * Math.PI * fv * t) + wob(seed, k) * 2.2) + Math.sin(2 * Math.PI * u) * A * 0.3 * Math.sin(2 * Math.PI * fv * 2 * t + 1);
+    const x = ax + dx * u + nx * off, y = ay + dy * u + ny * off;
+    k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = wide;
+  ctx.strokeStyle = theme.ink; ctx.globalAlpha = s ? 0.92 : 0.5; ctx.stroke();
+  if (glow > 0.02) { ctx.strokeStyle = COL[s.who] || COL.R; ctx.globalAlpha = glow; ctx.lineWidth = wide + 1.5; ctx.stroke(); }
+  ctx.globalAlpha = s ? 0.92 : 0.5; ctx.fillStyle = theme.ink;
+  for (const [x, y] of [[ax, ay], [bx, by]]) { ctx.beginPath(); ctx.arc(x, y, wide * 0.9 + 1.5, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+}
+function label(text, x, y, px, color, alpha = 1, face = 'Caveat') {
+  ctx.font = face === 'Caveat' ? `700 ${px}px Caveat, "Bradley Hand", cursive` : `${px}px "Londrina Solid", "Arial Narrow", Impact, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = alpha;
+  if (face === 'Caveat') { ctx.lineWidth = 6; ctx.strokeStyle = theme.halo; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y); }
+  ctx.fillStyle = color; ctx.fillText(text, x, y); ctx.globalAlpha = 1;
+}
+/* Your hands, drawn: a pink right hand and a lavender left hand with an ink line gone over twice, the second pass a hair off.
+   The line boils a little, like a pencil drawing that is redrawn a few times a second. */
+const FINGERS = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
+function cartoonHand(h, key, now) {
+  const real = Math.hypot(h.pts[9].x - h.pts[0].x, h.pts[9].y - h.pts[0].y) || 1, mid = h.pts[9];
+  const sc = mode === 'conduct' ? clamp(0.07 * M / real, 0.12, 1) : mode === 'theremin' ? clamp(0.12 * M / real, 0.12, 1) : 1;   // a pointer in Maestro, a small player in the theremin, true size on the harp (the fingertips must meet the strings)
+  const boil = Math.floor(now / 130), P = sc === 1 ? h.pts : h.pts.map(q => ({ x: mid.x + (q.x - mid.x) * sc, y: mid.y + (q.y - mid.y) * sc })), span = Math.hypot(P[9].x - P[0].x, P[9].y - P[0].y) || 1, j = span * 0.014;
+  const p = P.map((q, i) => ({ x: q.x + wob(boil + (key === 'L' ? 7 : 0), i) * 2 * j, y: q.y + wob(boil * 1.7 + 3, i + 31) * 2 * j }));
+  const fw = span * 0.25, c = HANDC[key], ids = [0, 1, 5, 9, 13, 17];
+  let cx = 0, cy = 0; for (const i of ids) { cx += p[i].x / ids.length; cy += p[i].y / ids.length; }
+  const palm = ids.map(i => ({ x: p[i].x + (p[i].x - cx) * 0.14, y: p[i].y + (p[i].y - cy) * 0.14 }));
+  const ax = p[0].x + (p[0].x - p[9].x) * 0.5, ay = p[0].y + (p[0].y - p[9].y) * 0.5;       // a little of the wrist, reaching in
+  const palmPath = (dx, dy) => { ctx.beginPath(); palm.forEach((q, i) => i ? ctx.lineTo(q.x + dx, q.y + dy) : ctx.moveTo(q.x + dx, q.y + dy)); ctx.closePath(); };
+  const shape = (dx, dy, grow) => {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    palmPath(dx, dy); ctx.lineWidth = fw * 0.5 + grow; ctx.fill(); ctx.stroke();
+    ctx.lineWidth = span * 0.56 + grow; ctx.beginPath(); ctx.moveTo(p[0].x + dx, p[0].y + dy); ctx.lineTo(ax + dx, ay + dy); ctx.stroke();
+    FINGERS.forEach((f, n) => { ctx.lineWidth = (n ? fw : fw * 1.12) + grow; ctx.beginPath(); f.forEach((i, k) => k ? ctx.lineTo(p[i].x + dx, p[i].y + dy) : ctx.moveTo(p[i].x + dx, p[i].y + dy)); ctx.stroke(); });
+  };
+  const ol = Math.max(2.2, span * 0.035);
+  ctx.strokeStyle = ctx.fillStyle = DARK; ctx.globalAlpha = 0.4; shape(ol * 1.1, ol * 0.8, ol * 2);
+  ctx.globalAlpha = 1; shape(0, 0, ol * 2);
+  ctx.strokeStyle = ctx.fillStyle = c.fill; shape(0, 0, 0);
+  ctx.save(); palmPath(0, 0); ctx.clip(); ctx.strokeStyle = c.deep; ctx.globalAlpha = 0.3; ctx.lineWidth = 1.4;      // light hatching on the palm
+  for (let k = -4; k <= 4; k++) { const o = k * span * 0.12 + wob(7, k + 9) * 3; ctx.beginPath(); ctx.moveTo(cx + o - span * 0.5, cy + span * 0.5); ctx.lineTo(cx + o + span * 0.5, cy - span * 0.5); ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = c.light; ctx.lineWidth = fw * 0.22; ctx.lineCap = 'round'; ctx.globalAlpha = 0.7;                 // a small shine on each fingertip
+  for (const t of TIPS) { ctx.beginPath(); ctx.arc(p[t].x - fw * 0.12, p[t].y - fw * 0.12, fw * 0.16, 3.4, 5); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (h.pinch && mode === 'strings') { ctx.fillStyle = DARK; ctx.beginPath(); ctx.arc(h.px, h.py, fw * 0.35, 0, 7); ctx.fill(); }
+}
+function harpFrame() {                      // a Celtic harp in our hand: a bowed pillar, an S-curved neck with its row of pins, a carved soundbox leaning in, two little feet.
+  const t = Math.max(10, M * 0.03), line = '#1A0820', yT = Math.max(H * 0.1, 74), yB = H - Math.max(40, H * 0.075);   // it hugs the edges, so the middle stays open for your strings
+  const xL = Math.max(16, W * 0.04), xR = W - Math.max(14, W * 0.03);
+  const pTop = [xL + W * 0.07, yT + t * 0.6], pFoot = [W * 0.2, yB], nEnd = [xR - t * 1.3, yT + H * 0.085];
+  const band = (path, w, col, a) => { ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = a * 0.5; ctx.strokeStyle = line; ctx.lineWidth = w + 5; ctx.save(); ctx.translate(2, 1.5); path(); ctx.stroke(); ctx.restore();
+    ctx.globalAlpha = a; ctx.lineWidth = w + 4.5; path(); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; path(); ctx.stroke(); };
+  const box = [[nEnd[0] - t * 0.5, nEnd[1] - t * 0.2], [xR, nEnd[1] + t * 0.4], [W * 0.9, yB], [W * 0.7, yB]];                 // the soundbox: narrow at the top, wide at the foot, leaning in
+  const boxPath = (dx = 0, dy = 0) => { ctx.beginPath(); box.forEach(([x, y], k) => { const X = x + dx + wob(21, k) * 2, Y = y + dy + wob(22, k) * 2; k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); };
+  ctx.lineJoin = 'round'; ctx.globalAlpha = 0.3; ctx.strokeStyle = line; ctx.lineWidth = 2; boxPath(2.5, 2); ctx.stroke();
+  ctx.globalAlpha = 0.5; boxPath(); ctx.fillStyle = '#C7B3F5'; ctx.fill();
+  ctx.save(); boxPath(); ctx.clip(); ctx.lineCap = 'round';                                                                     // carved into it: three leaf curls, in pink pencil
+  for (let k = 0; k < 3; k++) { const f = 0.3 + k * 0.24, cx = box[1][0] + (box[2][0] - box[1][0]) * f - t * 1.5, cy = box[1][1] + (box[2][1] - box[1][1]) * f, r = t * (1.5 + k * 0.5);
+    ctx.strokeStyle = '#DB5E98'; ctx.globalAlpha = 0.75; ctx.lineWidth = Math.max(2, t * 0.22);
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.9, cy + r * 1.5); ctx.bezierCurveTo(cx - r * 1.1, cy - r * 0.2, cx + r * 0.9, cy - r * 0.9, cx + r * 0.5, cy + r * 0.2); ctx.bezierCurveTo(cx + r * 0.3, cy + r * 0.7, cx - r * 0.3, cy + r * 0.5, cx - r * 0.1, cy + r * 0.05); ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha = 0.62; ctx.strokeStyle = line; ctx.lineWidth = 3; boxPath(); ctx.stroke();
+  band(() => { ctx.beginPath(); ctx.moveTo(pTop[0], pTop[1]); ctx.bezierCurveTo(xL - W * 0.03, H * 0.34, xL - W * 0.02, H * 0.7, pFoot[0], pFoot[1]); }, t * 0.95, '#9C7BE6', 0.64);   // the pillar bows out, then comes in to the foot
+  band(() => { ctx.beginPath(); ctx.moveTo(pFoot[0] - t * 0.4, yB + t * 0.15); ctx.lineTo(W * 0.72, yB + t * 0.15); }, t * 0.8, '#9C7BE6', 0.64);                                    // the base
+  const N = [pTop, [W * 0.24, yT - t * 2.2], [W * 0.52, yT + H * 0.2], nEnd];                                                                                                       // the neck: up over the shoulder, down, and up again to the soundbox
+  band(() => { ctx.beginPath(); ctx.moveTo(N[0][0], N[0][1]); ctx.bezierCurveTo(N[1][0], N[1][1], N[2][0], N[2][1], N[3][0], N[3][1]); }, t * 1.05, '#DB5E98', 0.68);
+  ctx.globalAlpha = 0.8;                                                                                                                                                             // the row of tuning pins
+  for (let k = 1; k <= 13; k++) { const u = k / 14, a = 1 - u, x = a * a * a * N[0][0] + 3 * a * a * u * N[1][0] + 3 * a * u * u * N[2][0] + u * u * u * N[3][0], y = a * a * a * N[0][1] + 3 * a * a * u * N[1][1] + 3 * a * u * u * N[2][1] + u * u * u * N[3][1];
+    ctx.fillStyle = line; ctx.beginPath(); ctx.arc(x, y, Math.max(2.2, t * 0.2), 0, 7); ctx.fill(); ctx.fillStyle = '#F7C9DD'; ctx.beginPath(); ctx.arc(x - 0.6, y - 0.6, Math.max(0.9, t * 0.08), 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 0.7; ctx.fillStyle = '#DB5E98'; ctx.strokeStyle = line; ctx.lineWidth = 2.4;                                                                                    // two little feet
+  for (const fx of [pFoot[0], W * 0.8]) { ctx.beginPath(); ctx.moveTo(fx - t * 1.5, yB + t * 1.5); ctx.quadraticCurveTo(fx - t * 0.9, yB + t * 0.7, fx - t * 0.5, yB + t * 0.6); ctx.lineTo(fx + t * 0.5, yB + t * 0.6); ctx.quadraticCurveTo(fx + t * 0.9, yB + t * 0.7, fx + t * 1.5, yB + t * 1.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+/* In the theremin and Maestro your hand is a small drawn hand: a round palm and five fingers, each one up or tucked as the camera counts it.
+   It is always a whole hand, whatever angle the camera has, and it shows you the number it sees. Thumbs on the inside. */
+function glyphHand(h, key, now, R) {
+  const P = h.pts, c = HANDC[key], f = h.pinch && mode === 'conduct' ? [false, false, true, true, true] : (h.fs || [true, true, true, true, true]), side = key === 'R' ? -1 : 1;
+  const ang = Math.atan2(P[9].y - P[0].y, P[9].x - P[0].x) + Math.PI / 2;      // 0 when the fingers point straight up
+  h.ga = h.ga == null ? ang : h.ga + Math.atan2(Math.sin(ang - h.ga), Math.cos(ang - h.ga)) * 0.4;
+  const b = Math.floor(now / 150), jx = i => wob(b + (key === 'L' ? 5 : 0), i) * R * 0.05, ol = Math.max(2, R * 0.13);
+  const pills = [[side * R * 0.72 + jx(1), R * 0.2, f[0] ? side * R * 1.55 + jx(2) : side * R * 1.02, f[0] ? -R * 0.42 : R * 0.0, R * 0.5]];   // the thumb
+  [1.3, 1.55, 1.42, 1.1].forEach((len, i) => { const x = side * (0.72 - 0.48 * i) * R + jx(3 + i); pills.push([x, -R * 0.5, x + jx(8 + i) * 0.6, -R * 0.5 - (f[i + 1] ? len : 0.34) * R, R * 0.44]); });
+  const shape = (dx, dy, grow) => {
+    ctx.lineCap = 'round';
+    ctx.lineWidth = R * 0.95 + grow; ctx.beginPath(); ctx.moveTo(dx, R * 0.85 + dy); ctx.lineTo(dx + jx(20), R * 1.45 + dy); ctx.stroke();                 // wrist
+    ctx.beginPath(); ctx.ellipse(dx, R * 0.12 + dy, R * 0.98 + grow / 2, R * 0.9 + grow / 2, 0, 0, 7); ctx.fill();                                       // palm: always whole
+    for (const [x0, y0, x1, y1, w] of pills) { ctx.lineWidth = w + grow; ctx.beginPath(); ctx.moveTo(x0 + dx, y0 + dy); ctx.lineTo(x1 + dx, y1 + dy); ctx.stroke(); }
+  };
+  ctx.save(); ctx.translate(P[9].x, P[9].y); ctx.rotate(clamp(h.ga, -1.2, 1.2));
+  ctx.strokeStyle = ctx.fillStyle = DARK; ctx.globalAlpha = 0.4; shape(ol * 0.8, ol * 0.6, ol * 2);
+  ctx.globalAlpha = 1; shape(0, 0, ol * 2);
+  ctx.strokeStyle = ctx.fillStyle = c.fill; shape(0, 0, 0);
+  ctx.save(); ctx.beginPath(); ctx.ellipse(0, R * 0.12, R * 0.98, R * 0.9, 0, 0, 7); ctx.clip(); ctx.strokeStyle = c.deep; ctx.globalAlpha = 0.3; ctx.lineWidth = Math.max(1, R * 0.06);
+  for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(k * R * 0.3 - R, R * 1.1); ctx.lineTo(k * R * 0.3 + R, -R * 0.9); ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha = 0.75; ctx.strokeStyle = c.light; ctx.lineWidth = Math.max(1.2, R * 0.1);
+  pills.forEach(([x0, y0, x1, y1, w], i) => { if (f[i]) { ctx.beginPath(); ctx.arc(x1 - w * 0.12, y1 - w * 0.05, w * 0.2, 3.4, 5); ctx.stroke(); } });
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+const idle = { pts: { 0: { x: 0, y: 0 }, 9: { x: 0, y: 0 } }, fs: [true, true, true, true, true] };
+function drawHands(now) {
+  let drew = false;
+  for (const key of ['L', 'R']) {
+    const h = hands[key]; if (!h || now - h.seen > (seeMe || mode === 'strings' ? 200 : 900)) continue;   // a drawn hand stays a moment if the camera loses it, so it never just blinks out
+    if (!seeMe && mode !== 'strings') {
+      const lead = mode === 'theremin' ? thLast : mLast, two = mode === 'theremin' ? thTwo : mTwo;
+      if (!two && lead && key !== lead) continue;                              // one-hand play shows one hand
+      glyphHand(h, two ? key : 'R', now, M * (mode === 'theremin' ? 0.058 : 0.042)); drew = true; continue;   // one-hand play always shows the classic pink right hand
+    }
+    if (!seeMe) { cartoonHand(h, key, now); continue; }
+    ctx.strokeStyle = COL[key]; ctx.fillStyle = COL[key]; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.globalAlpha = 0.75;
+    ctx.beginPath(); for (const [a, b] of BONES) { ctx.moveTo(h.pts[a].x, h.pts[a].y); ctx.lineTo(h.pts[b].x, h.pts[b].y); } ctx.stroke();
+    ctx.globalAlpha = 0.95;
+    for (const t of TIPS) { ctx.beginPath(); ctx.arc(h.pts[t].x, h.pts[t].y, 5, 0, 7); ctx.fill(); }
+    if (h.pinch) { ctx.beginPath(); ctx.arc(h.px, h.py, 11, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  if (!drew && camOn && !seeMe && mode !== 'strings') {                         // no hand in view yet: the hand waits, bobbing, until you raise yours
+    const x = mode === 'conduct' ? W / 2 + pit().RX * 0.36 : W * 0.5, y = (mode === 'conduct' ? pit().cy + 40 : H * 0.62) + Math.round(Math.sin(now / 420) * 2) * 3;
+    idle.pts[9].x = x; idle.pts[9].y = y; idle.pts[0].x = x; idle.pts[0].y = y + 10; glyphHand(idle, 'R', now, M * (mode === 'theremin' ? 0.058 : 0.042));
+  }
+}
+function ladder(n) {                         // the theremin's pitch ladder: one rung for each note of the scale, low at the bottom
+  const x = W - Math.min(70, W * 0.13), y0 = H * 0.8, y1 = Math.max(H * 0.16, 104), yOf = m => y0 + (m - TH_LO) / (TH_HI - TH_LO) * (y1 - y0);
+  ctx.strokeStyle = theme.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + wob(3, 1) * 3, y0 + 8); ctx.quadraticCurveTo(x + 4, (y0 + y1) / 2, x + wob(3, 2) * 3, y1 - 8); ctx.stroke();
+  for (let m = TH_LO; m <= TH_HI; m++) {
+    const k = SEMIS.indexOf(m % 12); if (k < 0) continue; const y = yOf(m), home = k === 0;
+    ctx.globalAlpha = home ? 0.9 : 0.5; ctx.lineWidth = home ? 3 : 2; ctx.beginPath(); ctx.moveTo(x - (home ? 13 : 8), y + wob(5, m)); ctx.lineTo(x + (home ? 13 : 8), y - wob(6, m)); ctx.stroke();
+    label(NAMES[k], k === 1 || k === 3 ? x - 28 : x + 30, y, home ? 22 : 17, theme.ink, home ? 0.95 : 0.6);   // D and G sit on the left so close neighbours do not collide
+  }
+  ctx.globalAlpha = 1;
+  if (n) (n.rest ? [n.m] : n.ms).forEach((m, k) => { const y = yOf(m), r = (k ? 5 : 7) + n.vol * (k ? 6 : 11); if (y < y1 - 8) return; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = DARK; ctx.lineWidth = k ? 2 : 3; if (n.rest) { ctx.globalAlpha = 0.6; ctx.stroke(); } else { ctx.fillStyle = k ? HANDC.R.light : HANDC.R.fill; ctx.fill(); ctx.stroke(); } ctx.globalAlpha = 1; });
+}
+function draw(now) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!started) { jarScene(now); return; }
+  const coarse = matchMedia('(pointer:coarse)').matches, drawnHarp = mode === 'strings' && !seeMe;
+  if (drawnHarp) {                                                           // hands go under the strings and are see-through, so you always see what you play
+    drawHands(now); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
+    harpFrame();
+  }
+  if (mode === 'strings') for (const s of strings) {
+    const x1 = s.ax * W, y1 = s.ay * H, x2 = s.bx * W, y2 = s.by * H, age = now - s.pluckT;
+    drawString(x1, y1, x2, y2, s.note, now, s);
+    if (age < 700) label(nameOf(s.note), (x1 + x2) / 2, (y1 + y2) / 2 - 24, 28, s.who === 'L' ? '#C7B3F5' : '#F49AC2', 1 - age / 700);
+  }
+  if (draft) {
+    const len = Math.hypot(draft.bx - draft.ax, draft.by - draft.ay), ok = len >= LMIN * M * 0.7, n = noteFor(len);
+    drawString(draft.ax, draft.ay, draft.bx, draft.by, n, now, null);
+    if (ok) label(nameOf(n), (draft.ax + draft.bx) / 2, (draft.ay + draft.by) / 2 - 26, 34, COL.L);
+  }
+  let hint = '';
+  if (mode === 'theremin') {
+    ladder(thNow);
+    if (thNow) {
+      const n = thNow, sm = snap(Math.round(n.m)), nm = NAMES[SEMIS.indexOf(((sm % 12) + 12) % 12)] + (Math.floor(sm / 12) - 1);
+      const cx = n.x, cy = n.y;
+      const rad = M * (0.07 + n.vol * 0.13);                                    // the ring grows as your hand comes nearer: more strength
+      ctx.strokeStyle = COL.R; ctx.lineWidth = n.rest ? 2 : 3 + n.vol * 5; ctx.globalAlpha = n.rest ? 0.45 : 0.85; ctx.setLineDash(n.rest ? [6, 8] : []);
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (n.summit) { const bl = Math.floor(now / 110); ctx.strokeStyle = '#F49AC2'; ctx.lineCap = 'round'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + wob(bl, i) * 0.2, r1 = rad + 12 + wob(bl + 5, i) * 8, r2 = r1 + 16 + (i % 2) * 12; ctx.lineWidth = 3 + (i % 2); ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); ctx.stroke(); } ctx.globalAlpha = 1; }   // you made it: the top lights up
+      label(n.rest ? 'rest' : nm, cx + (cx > W * 0.68 ? -1 : 1) * (rad + 52), cy - rad * 0.55, 40, '#F49AC2', n.rest ? 0.6 : 1);
+      for (let i = 0; i < n.n; i++) { const a = Math.PI / 2 + (i - (n.n - 1) / 2) * 0.32; ctx.fillStyle = '#F49AC2'; ctx.strokeStyle = DARK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (rad + 20), cy + Math.sin(a) * (rad + 20), 6.5, 0, 7); ctx.fill(); ctx.stroke(); }   // one dot for each finger it has counted
+      if (n.oh) { const vx = n.oh.pts[9].x, vy = n.oh.pts[9].y; ctx.fillStyle = COL.L; ctx.globalAlpha = 0.8; ctx.fillRect(vx - 46, vy + 40 - n.tone * 80, 10, n.tone * 80); ctx.globalAlpha = 1; }
+      if (now - thThrowT < 320 && thThrow) { thThrown = true; const q = (now - thThrowT) / 320; ctx.strokeStyle = theme.ink; ctx.lineCap = 'round'; for (let i = -2; i <= 2; i++) { const ox = -thThrow.vy * i * 13, oy = thThrow.vx * i * 13, l0 = 30 + q * 90, l1 = l0 + 46 - Math.abs(i) * 10; ctx.globalAlpha = (1 - q) * 0.85; ctx.lineWidth = 3 - Math.abs(i) * 0.6; ctx.beginPath(); ctx.moveTo(thThrow.x + ox - thThrow.vx * l0, thThrow.y + oy - thThrow.vy * l0); ctx.lineTo(thThrow.x + ox - thThrow.vx * l1, thThrow.y + oy - thThrow.vy * l1); ctx.stroke(); } ctx.globalAlpha = 1; }   // speed lines behind a throw
+      if (camOn && n.ph) hint = !thMany ? 'more fingers, more notes' : !thRested ? 'make a fist to rest' : !thThrown ? 'throw your hand · the note flies' : thTwo && !thSecond ? 'lift your second hand for a brighter sound' : '';
+    } else hint = camOn ? 'one hand · up is higher · nearer is stronger' : coarse ? 'slide a finger · across is pitch · up is loud' : 'press and slide · across is pitch · up is loud';
+  }
+  else if (mode === 'conduct') hint = orchDraw(now, coarse);
+  else if (!strings.length && !draft) hint = camOn ? 'pinch both hands · pull apart · let go' : coarse ? 'two fingers down · pull apart · lift' : 'press, drag and let go to make a string';
+  else if (strings.length && !everPlayed && !draft) hint = camOn ? 'now strum it with a fingertip' : coarse ? 'now strum it with one finger' : 'now move across it to strum';
+  if (!drawnHarp) drawHands(now);
+  if (hint) label(hint, W / 2, mode === 'strings' ? Math.max(H * 0.2, 128) : mode === 'conduct' ? Math.min(H - 44, pit().cy + 62) : H - 66, Math.round(clamp((W - 32) / (hint.length * 0.5), 13, 34)), theme.soft, 0.9);
+}
+function tick() { const now = performance.now(); try { look(now); thUpdate(now); draw(now); } catch (e) { console.error(e); } requestAnimationFrame(tick); }
+requestAnimationFrame(tick);
+
+/* ---------- start, wipe, and keeping the strings through a reload ---------- */
+function begin() {
+  started = true; $('card').hidden = true; $('card').style.display = 'none';
+  $('wipe').hidden = false; $('modes').hidden = LIVE;   // on the live site the harp is the only room, so there is nothing to choose
+  $('band').hidden = false; meter(); size(); setBand(bandOn); world();
+}
+/* The way in is a jar of Maestro's sauce. Tap it: it shakes, the lid pops, and the spaghetti springs out like the snake in a trick can. Then the room opens. */
+function openJar(useCamera) {
+  if (opening || started) return;
+  opening = { t0: performance.now(), cam: useCamera ? 'wait' : 'no', endAt: 0 }; startAudio(); $('card').style.display = 'none';
+  if (ac) {                                  // a pop for the lid, a boing for the spring
+    const t = ac.currentTime + 0.33, o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+    o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.07); env(g, t, 0.5, 0.001, 0.01, 0.08); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.15);
+    const b = ac.createOscillator(), bg = ac.createGain(); b.type = 'triangle'; b.frequency.setValueAtTime(260, t + 0.03); b.frequency.exponentialRampToValueAtTime(120, t + 0.75);
+    l.frequency.value = 26; lg.gain.setValueAtTime(70, t); lg.gain.exponentialRampToValueAtTime(4, t + 0.75); l.connect(lg); lg.connect(b.frequency);
+    env(bg, t + 0.03, 0.34, 0.004, 0.1, 0.6); b.connect(bg); bg.connect(master); b.start(t); l.start(t); b.stop(t + 0.9); l.stop(t + 0.9);
+  }
+  if (!useCamera) return;
+  (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      video.srcObject = stream; await video.play(); camOn = true; opening && (opening.cam = 'ok');
+    } catch (e) { opening && (opening.cam = 'no'); }                             // no camera, or not allowed: the room still opens, and plays by touch
+  })();
+}
+const JAR = [[24, 26], [13, 35], [9, 52], [9, 84], [9, 122], [14, 129], [50, 131], [86, 129], [91, 122], [91, 84], [91, 52], [87, 35], [76, 26], [76, 13], [50, 12], [24, 13]];   // a squat jar
+const jarBox = () => { const S = Math.min(W * 0.0056, H * 0.0044); return { S, x: W / 2, y: H * 0.46 + 12 * S, w: 50 * S, h: 72 * S }; };   // sized so the jar and the small words under it both fit, upright or sideways
+function jarScene(now) {
+  const t = opening ? Math.floor((now - opening.t0) / 83) * 83 : -1, B = jarBox(), S = B.S, line = '#1A0820';   // twelve drawings a second: choppy, like an old cartoon
+  if (opening && opening.cam !== 'wait' && t > 1500 && !opening.endAt) opening.endAt = opening.t0 + t;
+  const te = opening && opening.endAt ? now - opening.endAt : 0, drop = te > 0 ? Math.pow(te / 420, 2) : 0;
+  if (te > 460) { opening = null; begin(); return; }
+  const rattle = !opening && Math.floor(now / 83) % 26 < 3, shake = t >= 0 && t < 330 ? (Math.floor(t / 83) % 2 ? 0.07 : -0.07) : 0;   // before you tap, the lid rattles now and then: something wants out
+  const mouth = [B.x, B.y - 60 * S + drop * H * 0.9];
+  if (t >= 330) {                            // the spaghetti: seven long strands spring out, overshoot, sway, hold, and whip away
+    for (let i = 0; i < 7; i++) {
+      const x = clamp((t - 330 - i * 28) / 300, 0, 1), back = 1 + 2.3 * Math.pow(x - 1, 3) + 1.3 * Math.pow(x - 1, 2), L = back * H * (0.42 + (i % 3) * 0.07);
+      const a = (-58 + i * 19.3) * Math.PI / 180 + 0.13 * Math.sin(t / 95 + i * 1.7) * Math.exp(-Math.max(0, t - 600) / 520), dx = Math.sin(a), dy = -Math.cos(a), w = Math.max(5, 6.5 * S), fly = drop * H * (1.3 + i * 0.1);
+      const pts = []; for (let d = 0; d <= L; d += 7) { const k = Math.sin(d / (11 * S + 6) + i * 2 + t / 140) * (7 * S + 3) * Math.min(1, d / 40); pts.push([mouth[0] + dx * d - dy * k, mouth[1] - drop * H * 0.9 + dy * d + dx * k - fly]); }
+      if (pts.length < 2) continue;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const [col, lw] of [[line, w + 4.5], ['#F6E2A0', w]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach(([px, py], q) => q ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.stroke(); }
+      ctx.strokeStyle = '#D9B85C'; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.7; ctx.beginPath(); pts.forEach(([px, py], q) => q ? ctx.lineTo(px + 1.5, py + 1.5) : ctx.moveTo(px + 1.5, py + 1.5)); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+  ctx.save(); ctx.translate(B.x, B.y + drop * H * 0.9); ctx.rotate(shake);
+  const P = ([x, y]) => [(x - 50) * S, (y - 72) * S], path = (pts, j, seed) => { ctx.beginPath(); pts.forEach((q, i) => { const [x, y] = P(q); const X = x + wob(seed, i) * j, Y = y + wob(seed + 3, i) * j; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }); ctx.closePath(); };
+  ctx.fillStyle = line; ctx.globalAlpha = 0.4; ctx.save(); ctx.translate(3 * S, 4 * S); path(JAR, 0, 1); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
+  path(JAR, 0, 1); ctx.fillStyle = '#EDCFE3'; ctx.fill();
+  ctx.save(); path(JAR, 0, 1); ctx.clip();                                       // the sauce: tomato red, pencil hatching
+  ctx.fillStyle = '#D2412F'; ctx.fillRect(-50 * S, (t >= 330 ? 44 : 30) * S - 72 * S, 100 * S, 110 * S);
+  ctx.strokeStyle = '#8E1F16'; ctx.lineWidth = 1.3; for (let q = -90; q < 100; q += 6) { ctx.globalAlpha = 0.35 + (wob(9, q) + 0.5) * 0.4; ctx.beginPath(); ctx.moveTo((q) * S, 60 * S); ctx.lineTo((q + 55) * S, -60 * S); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.restore();
+  ctx.strokeStyle = '#FBE3EE'; ctx.lineWidth = 4 * S; ctx.lineCap = 'round'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.moveTo(-29 * S, -18 * S); ctx.quadraticCurveTo(-31 * S, 10 * S, -29 * S, 36 * S); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = line; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.6; path(JAR, 2.2, 5); ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = Math.max(3, 4.2 * S); path(JAR, 1, 1); ctx.stroke();
+  const LAB = [[19, 62], [50, 60], [81, 62], [82, 82], [81, 104], [50, 106], [19, 104], [18, 82]];   // one label style: brown paper, the name in pencil
+  path(LAB, 0.6, 7); ctx.fillStyle = '#E7CB8C'; ctx.fill(); ctx.strokeStyle = '#6B4A1E'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#3B1D0F'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${Math.round(17 * S)}px Caveat, "Bradley Hand", cursive`; ctx.save(); ctx.rotate(-0.03); ctx.fillText("Maestro's", 0, (80 - 72) * S); ctx.restore();
+  ctx.font = `700 ${Math.round(8.5 * S)}px Caveat, "Bradley Hand", cursive`; ctx.fillText('sugo per le dita', 0, (95 - 72) * S);
+  ctx.restore();
+  const lt = Math.max(0, t - 330), LID = [[20, 16], [22, 4], [50, 0], [78, 4], [80, 16], [50, 18]];        // the lid: a pink checked cloth. It pops, spins away, and is gone.
+  if (lt < 1200 || !opening) {
+    ctx.save(); ctx.translate(B.x + (lt ? lt * 0.42 * S : 0), B.y + (rattle ? -3 * S : 0) + (lt ? (-lt * 0.9 + lt * lt * 0.0011) * S : 0) + drop * H * 0.9); ctx.rotate(shake + (lt ? lt / 150 : rattle ? 0.05 : 0));
+    path(LID, 0.5, 11); ctx.fillStyle = '#F49AC2'; ctx.fill(); ctx.save(); ctx.clip(); ctx.strokeStyle = '#C2407E'; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.7;
+    for (let q = -40; q <= 40; q += 8) { ctx.beginPath(); ctx.moveTo(q * S, -74 * S); ctx.lineTo(q * S, -52 * S); ctx.stroke(); } for (let q = -72; q <= -54; q += 6) { ctx.beginPath(); ctx.moveTo(-34 * S, q * S); ctx.lineTo(34 * S, q * S); ctx.stroke(); }
+    ctx.restore(); ctx.globalAlpha = 1; ctx.strokeStyle = line; ctx.lineWidth = Math.max(2.6, 3.4 * S); path(LID, 0.8, 11); ctx.stroke(); ctx.restore();
+  }
+  if (!opening) {                            // a drawn arrow says where to tap: no words
+    const ax = B.x + 58 * S, ay = B.y - 78 * S, bob = Math.round(Math.sin(now / 300)) * 3;
+    ctx.strokeStyle = '#F7E9D7'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(ax + 30 * S + bob, ay - 22 * S); ctx.quadraticCurveTo(ax + 22 * S + bob, ay + 2 * S, ax - 4 * S + bob, ay + 12 * S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax + 7 * S + bob, ay + 2 * S); ctx.lineTo(ax - 4 * S + bob, ay + 12 * S); ctx.lineTo(ax + 9 * S + bob, ay + 16 * S); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+$('touch').addEventListener('click', () => openJar(false));
+canvas.addEventListener('pointerup', e => { if (started || opening) return; const p = at(e), B = jarBox(); if (Math.abs(p.x - B.x) < B.w * 1.25 && Math.abs(p.y - B.y) < B.h * 1.25) openJar(true); });
+
+$('wipe').addEventListener('click', wipe);
+$('mirror').addEventListener('click', () => { mirror[mode] = !mirror[mode]; world(); });
+$('swap').addEventListener('click', () => { thSwap = !thSwap; world(); });
+$('hands2').addEventListener('click', () => { if (mode === 'theremin') thTwo = !thTwo; else { mTwo = !mTwo; mOK = false; mOKT = 0; mPointT = 0; } world(); });
+try { document.fonts.load('24px "Londrina Solid"'); } catch (e) {}
+$('band').addEventListener('click', () => { startAudio(); setBand(!bandOn); });
+$('mS').addEventListener('click', () => setMode('strings'));
+$('mT').addEventListener('click', () => setMode('theremin'));
+$('mC').addEventListener('click', () => setMode('conduct'));
+addEventListener('keydown', e => { if (started && (e.key === 'c' || e.key === 'Backspace')) wipe(); });
+document.addEventListener('visibilitychange', () => { if (ac) (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); });
+if (!matchMedia('(pointer:coarse)').matches) $('touchtip').textContent = 'With a mouse: press, drag and let go to make a string. Move across it to strum.';
+
+const hot = window.claude && window.claude.hot;
+try { hot && hot.snapshot && hot.snapshot(() => ({ strings: strings.map(s => [s.ax, s.ay, s.bx, s.by, s.note]) })); } catch (e) {}
+function boot(d) { try { ((d && d.strings) || []).slice(0, MAXS).forEach(a => strings.push(mk(a[0], a[1], a[2], a[3], a[4], 0))); } catch (e) {} }
+if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+
+window.airStrings = { hands, openJar, jarBox, secPos, SECS, renderPluck, freqOf, noteFor, strings, snap, state: () => ({ mode, started, camOn, chip, readerState, fps, trackMs, thNow: thNow && { u: thNow.u, vol: thNow.vol, m: thNow.m, summit: thNow.summit, held: thNow.held }, audio: ac && ac.state, band: bandOn, step: stepN, oStep: oN, secs: SECS.map(c => c.id.slice(0, 4) + c.n).join(' '), sel: mSel === ALL ? 'all' : mSel ? mSel.id : null, lock: mLock, crashes: oCrashes, rest: !!(thNow && thNow.rest), notes: thNow ? thNow.ms.map(m => +m.toFixed(1)) : null, fingers: ['L', 'R'].map(k => hands[k] ? hands[k].fingers : null), peak: (() => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return +m.toFixed(3); })(), plum: theme.plum, seeMe, draft: !!draft, hands: ['L', 'R'].map(k => hands[k] && performance.now() - hands[k].seen < 300 ? (hands[k].pinch ? 'pinch' : 'open') : null) }) };
+loadReader();
+</script>
+</body>
+</html>
