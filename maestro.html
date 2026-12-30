@@ -355,7 +355,7 @@ function bandPlay(on) {
   if (!started || !ac) return;
   bandInit(); clearInterval(bandTimer);
   const t = ac.currentTime; band.bus.gain.cancelScheduledValues(t);
-  if (on) { STEP = 60 / (bandKind ? 108 : 100) / 4; if (bandKind) lofiInit(); if (band.bed) band.bed.gain.setTargetAtTime(bandKind ? 0.0045 : 0, t, 0.2); stepN = 0; stepT = t + 0.12; band.bus.gain.setTargetAtTime(0.5, t, 0.05); bandTimer = setInterval(bandRun, 40); bandRun(); }
+  if (on) { STEP = 60 / (bandKind ? 108 : 100) / 4; if (bandKind) lofiInit(); if (band.bed) band.bed.gain.setTargetAtTime(0, t, 0.2)   /* (Henry, Dec 30, 11:58: "Can we get that static back out of there?") the tape hiss is off */; stepN = 0; stepT = t + 0.12; band.bus.gain.setTargetAtTime(0.5, t, 0.05); bandTimer = setInterval(bandRun, 40); bandRun(); }
   else band.bus.gain.setTargetAtTime(0, t, 0.06);
 }
 const camLabel = () => 'camera control';
@@ -374,7 +374,7 @@ function lofiInit() {
   const lo = ac.createBiquadFilter(), hp = ac.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = 2600; lo.Q.value = 0.5; hp.type = 'highpass'; hp.frequency.value = 90;
   lo.connect(hp); hp.connect(band.bus);
   const dl = ac.createDelay(1), fb = ac.createGain(), dull = ac.createBiquadFilter(), ew = ac.createGain();
-  dl.delayTime.value = 60 / 108 / 4 * 3; fb.gain.value = 0.36; dull.type = 'lowpass'; dull.frequency.value = 1500; ew.gain.value = 0.5;
+  dl.delayTime.value = 60 / 108 / 4 * 3; fb.gain.value = 0.3; dull.type = 'lowpass'; dull.frequency.value = 1300; ew.gain.value = 0.5;
   ew.connect(dl); dl.connect(dull); dull.connect(fb); fb.connect(dl); dull.connect(lo);
   const wow = ac.createOscillator(), wg = ac.createGain(); wow.frequency.value = 0.55; wg.gain.value = 9; wow.connect(wg); wow.start();
   const bed = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain(); bed.buffer = band.hiss; bed.loop = true; bf.type = 'bandpass'; bf.frequency.value = 3200; bf.Q.value = 0.4; bg.gain.value = 0;
@@ -399,7 +399,7 @@ function band2Step(n, t) {
   const s = n % 16, bar = Math.floor(n / 16) % 8, c = CH_B[bar < 4 ? 0 : bar < 6 ? 1 : 2], tt = t + (s % 2 ? STEP * 0.16 : 0);   // the off sixteenths drag a little
   if (s === 0 || s === 8 || (s === 15 && bar % 4 === 3)) kick2(tt);
   if (s === 4 || s === 12) rim(tt + 0.008, 1); else if ((s === 7 || s === 10) && bar % 2 === 1) rim(tt, 0.4);
-  if (s % 2 === 0) noise2(tt, 'highpass', 5200, 0.7, (s % 4 === 2 ? 0.07 : 0.03) + Math.random() * 0.012, 0.03, false);
+  if (s % 2 === 0) noise2(tt, 'highpass', 5200, 0.7, (s % 4 === 2 ? 0.04 : 0.016) + Math.random() * 0.006, 0.025, false);
   if (s % 4 === 2) for (const m of c[1]) tape(tt, 'square', m, (s === 6 || s === 14 ? 0.05 : 0.03), 0.003, 0.05, 0.05, 1500, s === 14);   // the organ, on the off-beats; the last one goes into the echo
   const b = (bar % 2 ? BASS_B2 : BASS_B1)[s];
   if (b) { tape(tt, 'triangle', c[0] + b[0], 0.5, 0.006, STEP * b[1] * 0.8, 0.06, 600, false); tape(tt, 'triangle', c[0] + b[0] + 12, 0.16, 0.006, STEP * b[1] * 0.7, 0.05, 900, false); }   // the octave on top is the part a phone can play
@@ -464,7 +464,7 @@ const LEVELG = [0, 0.3, 0.45, 0.62, 0.8, 1];   // how loud a group is at each in
    horns and timpani further back, so more of their sound is the room. In headphones the stage is wide; from a phone's speaker it is narrower, so nothing vanishes. */
 const STAGE = { violins: [-0.8, 0.2], violas: [-0.28, 0.22], cellos: [0.3, 0.22], basses: [0.8, 0.24], horns: [-0.4, 0.4], timpani: [0.45, 0.42] };
 let stageWide = false;
-function setStage(wide) { stageWide = wide; $('wideBtn').setAttribute('aria-pressed', wide); if (orch) for (const c of SECS) if (c.pan) c.pan.pan.value = STAGE[c.id][0] * (wide ? 1 : 0.45); }
+function setStage(wide) { stageWide = wide; $('wideBtn').setAttribute('aria-pressed', wide); if (orch && orch.low) orch.low.frequency.value = wide ? 30 : 95; if (orch) for (const c of SECS) if (c.pan) c.pan.pan.value = STAGE[c.id][0] * (wide ? 1 : 0.45); }
 function hallIR() {                          // a made-up concert hall: a few early echoes off the walls, then a long warm tail that loses its top as it fades
   const sr = ac.sampleRate, n = Math.floor(3.1 * sr), b = ac.createBuffer(2, n, sr);
   for (let ch = 0; ch < 2; ch++) {
@@ -474,6 +474,7 @@ function hallIR() {                          // a made-up concert hall: a few ea
   }
   return b;
 }
+const TONE = [1400, 1900, 3200, 5200, 9000, 16000];   // how bright a section is at each level: the recordings were all played loud, so quiet has to be made darker by hand
 function orchInit() {
   if (orch || !ac) return; bandInit();
   const bus = ac.createGain(); bus.gain.value = 0; bus.connect(out);
@@ -483,10 +484,11 @@ function orchInit() {
   hs.connect(hf); hf.connect(hush); hush.connect(hallV); hs.start();                                                                           // and the hush of a big empty room
   const lfo = ac.createOscillator(), vib = ac.createGain(); lfo.frequency.value = 5.7; vib.gain.value = 8; lfo.connect(vib); lfo.start();
   for (const c of SECS) {
-    c.bus = ac.createGain(); c.bus.gain.value = 0; c.send = ac.createGain(); c.send.gain.value = STAGE[c.id][1]; c.bus.connect(c.send); c.send.connect(hin);
-    if (ac.createStereoPanner) { c.pan = ac.createStereoPanner(); c.bus.connect(c.pan); c.pan.connect(bus); } else c.bus.connect(bus);
+    c.bus = ac.createGain(); c.bus.gain.value = 0; c.tone = ac.createBiquadFilter(); c.tone.type = 'lowpass'; c.tone.Q.value = 0.5; c.tone.frequency.value = TONE[2]; c.send = ac.createGain(); c.send.gain.value = STAGE[c.id][1]; c.bus.connect(c.tone); c.tone.connect(c.send); c.send.connect(hin);
+    if (ac.createStereoPanner) { c.pan = ac.createStereoPanner(); c.tone.connect(c.pan); c.pan.connect(bus); } else c.tone.connect(bus);
   }
-  orch = { bus, vib, beats: [], hush }; setStage(stageWide);
+  const low = ac.createBiquadFilter(); low.type = 'highpass'; low.Q.value = 0.6; low.frequency.value = 95; bus.disconnect(); bus.connect(low); low.connect(out);
+  orch = { bus, vib, beats: [], hush, low }; setStage(stageWide);
 }
 /* The classical lab (Henry, Dec 30: "let's build our classical music lab… an orchestra that can adapt to whatever piece you put into it").
    Real recorded instruments (Versilian's free chamber orchestra, CC0) take over from the drawn sounds as soon as they have loaded: every piece, ours and
@@ -506,6 +508,7 @@ async function loadSamples() {
 const SKEY = { violins: 'vn', violas: 'va', cellos: 'vc', basses: 'cb', horns: 'hn' }, SGAIN = { violins: 0.34, violas: 0.3, cellos: 0.36, basses: 0.5, horns: 0.34 };
 const nearest = (set, m) => set.reduce((a, e) => Math.abs(e.m - m) < Math.abs(a.m - m) ? e : a);
 function sampPlay(dest, e, m, t, dur, gain, ring) {
+  t += Math.random() * 0.012; gain *= 0.9 + Math.random() * 0.2;                 // a section is many people: never quite together, never quite the same twice
   const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = e.buf; src.playbackRate.value = Math.pow(2, (m - e.m) / 12);
   g.gain.setValueAtTime(gain, t);
   if (dur != null) { if (e.ls) { src.loop = true; src.loopStart = e.ls; src.loopEnd = e.le; } g.gain.setValueAtTime(gain, t + dur); g.gain.setTargetAtTime(0, t + dur, ring); }
@@ -859,7 +862,7 @@ const BEET = scorePiece({ name: 'Beethoven: Seventh', bpm: 76, start: { violas: 
     { inst: 'timp', to: 3, loud: 0.7, notes: rpt('a2:4 r:12', 'e2:4 r:12', 'a2:4 r:12', 'r:16', 'r:16', 'r:16', 'a2:4 r:12', 'e2:4 r:4 a2:4 r:4', 'r:16', 'r:16', 'a2:4 r:12', 'e2:4 r:4 a2:4 r:4') },
     { inst: 'timp', from: 4, notes: rpt('a2:4 a2:2 a2:2 e2:4 e2:4', 'e2:4 e2:2 e2:2 a2:4 a2:4', 'a2:4 a2:2 a2:2 a2:4 a2:4', 'r:16', 'r:16', 'r:8 a2:4 a2:4', 'a2:4 a2:2 a2:2 e2:4 a2:4', 'e2:4 e2:2 e2:2 a2:4 r:4',
       'r:16', 'r:8 a2:4 a2:4', 'a2:4 a2:2 a2:2 e2:4 a2:4', 'e2:4 e2:2 e2:2 a2:4 r:4') }] } });
-/* Minestrone: ours, written in the manner of the American pulse music of the 1970s (Henry, Dec 30, asked for Reich's Music for 18 Musicians: that score is
+/* Gallop (first called Minestrone; Henry, Dec 30, 11:57: "let's call Minestrone Gallop, and let's make that the primary song"): ours, written in the manner of the American pulse music of the 1970s (Henry, Dec 30, asked for Reich's Music for 18 Musicians: that score is
    under copyright, so this is not it and takes no notes from it). What it borrows is the idea: a steady pulse on mallets, short patterns that chase each other
    one note apart, and low instruments that swell and fade like a breath. 104, so the pulse runs at 208. Each chord lasts two bars. */
 function mallet(c, t, m, v) {
@@ -903,7 +906,7 @@ const PART5 = {
     if (n >= 4 && h >= 4 && s % 8 === 0) mallet(c, t, a - 12, 0.7);
     if (n >= 2 && s === 0 && bar % 2 === 0) timp(c, t, near(ch[0], 45), 0.4);                                           // one soft stroke marks each new chord
   } };
-const P5 = { name: 'Minestrone', step: 60 / 104 / 4, ch: CH5, tune: Array(8).fill([[0, 74, 4]]), part: PART5, scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 2, cellos: 2 } };
+const P5 = { name: 'Gallop', step: 60 / 104 / 4, ch: CH5, tune: Array(8).fill([[0, 74, 4]]), part: PART5, scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 2, cellos: 2 } };
 /* Pachelbel, Canon in D (about 1680): the loop of loops. Eight bass notes, round and round, and over them the first four phrases of the canon, one per section
    (the notes checked against a typeset score). Two of his bars, so everything comes round every eight beats: bring a line in, take one out, like a DJ with a record.
    Held at 4 or 5 a section moves on to its next, busier phrase. The timpani part is ours. */
@@ -916,7 +919,7 @@ const CANON = scorePiece({ name: 'Pachelbel: Canon', bpm: 58, start: { cellos: 2
   violins: [{ to: 3, notes: C1 }, { from: 4, notes: C4 }],
   horns: [{ notes: C1, up: -12, loud: 0.8 }, { from: 4, notes: C2, up: -12, loud: 0.7 }],
   timpani: [{ inst: 'timp', to: 3, loud: 0.7, notes: 'd3:4 r:28' }, { inst: 'timp', from: 4, notes: 'd3:4 a2:4 r:8 | r:4 d3:4 r:4 a2:4' }, { inst: 'roll', from: 5, notes: 'r:24 a2:8' }] } });
-const PIECES = [CANON, GRIEG, BEET, P5, P4, P3, P2, P1]; let piece = 0, BARS = 8, oTempo = 1;
+const PIECES = [P5, CANON, GRIEG, BEET, P4, P3, P2, P1]; let piece = 0, BARS = 8, oTempo = 1;
 function usePiece(i) { piece = i; const P = PIECES[i]; oTempo = 1; O_STEP = P.step; BARS = P.bars || 8; OCH = P.ch; TUNE = P.tune; PART = P.part; scaleOf = P.scale; for (const c of SECS) c.pizz = (P.pizz || []).includes(c.id); }
 usePiece(0);
 function orchStep(n, t) {
@@ -933,7 +936,7 @@ function orchRun() {
 function orchStart() {
   if (!started || !ac) return; oPaused = false; showPlay(); hintAt = performance.now(); orchInit(); loadSamples(); /* (Henry, Dec 30: "some weird room noise": the hush of the hall is off) */ clearInterval(oTimer);
   const st0 = PIECES[piece].start;                                                              // a piece can say who begins; the rest wait for you
-  for (const c of SECS) { c.n = st0 ? (st0[c.id] || 0) : 2; c.onAt = 0; c.bus.gain.value = LEVELG[c.n]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
+  for (const c of SECS) { c.n = st0 ? (st0[c.id] || 0) : 2; c.onAt = 0; c.bus.gain.value = LEVELG[c.n]; if (c.tone) c.tone.frequency.value = TONE[c.n]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
   const t = ac.currentTime; orch.bus.gain.cancelScheduledValues(t); orch.bus.gain.setTargetAtTime(0.8, t, 0.03);
   oN = 0; oT = t + 0.15; oLive = true; mKey = null; mSel = null; mAim = null; mOK = false; mPointT = 0; oTimer = setInterval(orchRun, 40); orchRun();
 }
@@ -983,7 +986,7 @@ const plucked = c => !!SKEY[c.id] && c.id !== 'horns' && (c.pizz || c.n === 1); 
 function orchStop() { oLive = false; clearInterval(oTimer); if (orch) { orch.bus.gain.setTargetAtTime(0, ac.currentTime, 0.08); orch.hush.gain.setTargetAtTime(0, ac.currentTime, 0.3); } }
 function setLevel(c, n) {
   if ((!oLive && !oPaused) || c.n === n) return; c.n = n; const t = ac.currentTime;   // while it is stopped you can still set every section, ready for the start
-  c.bus.gain.cancelScheduledValues(t); c.bus.gain.setTargetAtTime(LEVELG[n], t, n ? 0.07 : 0.04);
+  c.bus.gain.cancelScheduledValues(t); c.bus.gain.setTargetAtTime(LEVELG[n], t, n ? 0.07 : 0.04); if (c.tone) c.tone.frequency.setTargetAtTime(TONE[n], t, 0.12);
 }
 function flourish(c) {                     // a run up into the group's next note
   if (!oLive || performance.now() - c.runAt < 900) return; c.runAt = performance.now();
