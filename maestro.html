@@ -483,7 +483,7 @@ function orchInit() {
   hs.connect(hf); hf.connect(hush); hush.connect(hallV); hs.start();                                                                           // and the hush of a big empty room
   const lfo = ac.createOscillator(), vib = ac.createGain(); lfo.frequency.value = 5.7; vib.gain.value = 8; lfo.connect(vib); lfo.start();
   for (const c of SECS) {
-    c.bus = ac.createGain(); c.bus.gain.value = 0; c.tone = ac.createBiquadFilter(); c.tone.type = 'lowpass'; c.tone.Q.value = 0.5; c.tone.frequency.value = TONE[2]; c.send = ac.createGain(); c.send.gain.value = STAGE[c.id][1]; c.bus.connect(c.tone); c.tone.connect(c.send); c.send.connect(hin);
+    c.bus = ac.createGain(); c.bus.gain.value = 0; c.tone = ac.createBiquadFilter(); c.tone.type = 'lowpass'; c.tone.Q.value = 0.5; c.tone.frequency.value = TONE[2]; if (c.id === 'horns') { c.mlp = ac.createBiquadFilter(); c.mlp.type = 'lowpass'; c.mlp.frequency.value = 2300; c.mlp.Q.value = 0.4; c.mlp.connect(c.bus); }   /* (Henry, Dec 30, 16:37: "the horns, there's one shrill mode. I think it might be horns muted") the muted horn is a thin, buzzy sound by nature: it is now quieter and has its top taken off */ c.send = ac.createGain(); c.send.gain.value = STAGE[c.id][1]; c.bus.connect(c.tone); c.tone.connect(c.send); c.send.connect(hin);
     if (ac.createStereoPanner) { c.pan = ac.createStereoPanner(); c.tone.connect(c.pan); c.pan.connect(bus); } else c.tone.connect(bus);
   }
   const low = ac.createBiquadFilter(); low.type = 'highpass'; low.Q.value = 0.6; low.frequency.value = 95; bus.disconnect(); bus.connect(low); low.connect(out);
@@ -518,7 +518,7 @@ function sampPlay(dest, e, m, t, dur, gain, ring) {
 function sampBow(c, t, m, dur, loud) {
   const k = SKEY[c.id]; if (!k) return false;
   const str = k !== 'hn', art = plucked(c) ? 'piz' : str && c.trem && SMP[k + '_tre'] ? 'tre' : !str && c.pizz ? 'mut' : dur < 0.24 ? (str ? 'spi' : 'sta') : c.n <= 2 && SMP[k + '_sof'] ? 'sof' : 'sus';   // at 1 and 2 the notes are the ones recorded softly; two taps on the horns: muted
-  sampPlay(c.bus, nearest(SMP[k + '_' + art], m), m, t, art === 'piz' || art === 'spi' || art === 'sta' ? null : Math.max(dur, 0.2), SGAIN[c.id] * loud * (art === 'piz' ? 1.3 : art === 'sus' ? 1 : 1.15), 0.08); c.q.push(t); return true;
+  sampPlay(art === 'mut' && c.mlp ? c.mlp : c.bus, nearest(SMP[k + '_' + art], m), m, t, art === 'piz' || art === 'spi' || art === 'sta' ? null : Math.max(dur, 0.2), (art === 'mut' ? 0.55 : 1) * SGAIN[c.id] * loud * (art === 'piz' ? 1.3 : art === 'sus' ? 1 : 1.15), 0.08); c.q.push(t); return true;
 }
 function bow(c, t, m, dur, v, loud = 1) {     // one bowed or blown note
   if (SMP && sampBow(c, t, m, dur, loud)) return;
