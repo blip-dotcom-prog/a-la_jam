@@ -6,7 +6,7 @@
 //   fonts         the Google fonts, the same way (so the lettering stays when offline)
 //   never         the visit counter (gc.zgo.at, goatcounter), Oura and anything else that isn't ours: not cached, not
 //                 even touched (no respondWith, the browser fetches them itself)
-const VERSION = "a6362a5035";
+const VERSION = "a7b71808b8";
 const PAGES = ["./","index.html","mobile.html","manifest.webmanifest","mobile.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/favicon-32.png","icons/phone-touch-icon.png","icons/phone-192.png"];                       // e.g. ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', …]
 const PAGE_CACHE = 'alajam-page-' + VERSION;  // a new build, a new jar: the old one is thrown away on activate
 const SAMPLE_CACHE = 'alajam-samples-1';       // kept across builds (stale-while-revalidate keeps it fresh)
@@ -34,6 +34,7 @@ self.addEventListener('fetch', e => {
   if (/(^|\/)api\//.test(rel) || /oura/i.test(rel)) return;
   if (rel === 'jam.html') return;   // (boom222: a long boomerang's preview page, on to mobile.html: always the network's own, never a kept one)
   if (rel.startsWith('samples/')) { e.respondWith(swr(e, SAMPLE_CACHE)); return; }
+  if (rel.startsWith('maestro/')) { e.respondWith(swr(e, SAMPLE_CACHE)); return; }   // (v231, Henry Dec 30: "let's try the offline thing as well") Maestro's recordings and hand reader are kept like the samples, so it opens from the home screen with no network
   if (q.mode === 'navigate' || rel === '' || /\.html$/.test(rel)) { e.respondWith(networkFirst(e)); return; }
   if (rel === 'manifest.webmanifest' || /\.webmanifest$/.test(rel) || rel.startsWith('icons/')) e.respondWith(swr(e, PAGE_CACHE));
 });
