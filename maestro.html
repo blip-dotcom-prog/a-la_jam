@@ -1373,7 +1373,7 @@ const padU = () => oTempoAim < 1 ? -Math.log(oTempoAim) / Math.log(TLO) : Math.l
 function padTip(P, o) {                        /* where the tip is for the tempo and the pocket now: the square of the two is drawn onto the round pad */
   const u = clamp(padU(), -1, 1), v = clamp(pocket, -1, 1), h = Math.hypot(u, v), k = h > 1e-6 ? Math.max(Math.abs(u), Math.abs(v)) / h : 0, R = P.r - 12; o.x = P.x + u * k * R; o.y = P.y + v * k * R; return o;
 }
-const padDir = () => W < H ? 1 : -1, padHX = t => t.x + padDir() * (tryOn() ? 27 : 18) /* ART5: a longer stick */, padHY = t => t.y + (tryOn() ? 27 : 18), PAD_T = { x: 0, y: 0 };   /* the cork handle hangs off the tip at a slant, between the two lines so it hides neither, and away from the play button */
+const padDir = () => W < H ? 1 : -1, padHX = t => t.x + padDir() * (tryOn() ? 44 : 18) /* ART5: a longer stick; Dec 31 16:36: "make the baton a little bit longer in the slow, fast, and groove section so you can really see that baton" */, padHY = t => t.y + (tryOn() ? 44 : 18), PAD_T = { x: 0, y: 0 };   /* the cork handle hangs off the tip at a slant, between the two lines so it hides neither, and away from the play button */
 function padGrab(p) {                          /* null: not on the pad. Otherwise how far the tip is from the finger: nothing unless the finger took the handle */
   const P = padGeo(), t = padTip(P, PAD_T), onH = Math.hypot(p.x - padHX(t), p.y - padHY(t)) < 15;   /* only the cork itself: the whole pad is the big target */
   if (!onH && Math.hypot(p.x - P.x, p.y - P.y) > P.r + 8) return null; return onH ? [t.x - p.x, t.y - p.y] : [0, 0];
