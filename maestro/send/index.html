@@ -183,7 +183,8 @@ function paintBack() {
   c.fillStyle = '#E0A12E'; poly(c, lid); c.fill(); stroke2(c, R, ringOf(lid, 2), '#2A1A22', 5, 1, 2, true); stroke2(c, R, seg(lx - 38, ly + 3, lx + 36, ly + 7, 3), '#2A1A22', 2.4, .55);
   const dip = ART.dip[penNow]; if (dip) { const k = DIP.w / 64 / 4; c.drawImage(dip, DIP.cx - 40 * k * 4, FLOOR - DIP.box + 3 - 77 * k * 4, 336 * k, 336 * k); }   // (its foot, y 95 of its drawing, on the matchbox)
   { const col = PENS[penNow], x = DIP.cx + 46, y = FLOOR - DIP.box + 15; c.fillStyle = col; c.beginPath(); c.ellipse(x, y, 9, 6, -.2, 0, 7); c.fill(); stroke2(c, R, Array.from({ length: 9 }, (_, i) => [x + Math.cos(i / 9 * 6.283) * 9, y + Math.sin(i / 9 * 6.283) * 6]), '#2A1A22', 2.6, .9, 1, true); }   // a drop that got away
-  handWord(c, NAME, 446, 372, 210, 61);
+  handWord(c, NAME, 446, 392, 210, 61);
+  handWord(c, 'Happy New Year!', 520, 178, 124, 73, '#C2407E', '#F49AC2', -2);   // Henry, Dec 31 16:53: "I think we should have like a Happy New Year's in the picture"
   handWord(c, HOUSE, 150, FLOOR + 78, 64, 67, '#4E3350', '#C2407E', -3);
 }
 
@@ -301,11 +302,12 @@ function picture() {
 // share is asked for in the tap itself, which iPhones insist on.
 let sentBy = '';
 function share(p) {
-  const data = { files: [p.file], url: LINK }, alt = { files: [p.file], text: LINK };
+  // Henry, Dec 31 16:53: "when I just tried to send a card, it didn't send the picture; it just sent the link". An iPhone given a picture and a url keeps only the url, so the link goes as the message's words beside the picture; if that is refused, the picture alone.
+  const data = { files: [p.file], text: LINK }, alt = { files: [p.file] };
   const can = d => { try { return !!navigator.canShare && navigator.canShare(d); } catch (e) { return false; } };
   const d = can(data) ? data : can(alt) ? alt : null;
   if (!d || !navigator.share) return null;
-  sentBy = 'share:' + (d.url ? 'files+url' : 'files+text');
+  sentBy = 'share:' + (d.text ? 'files+text' : 'files');
   return navigator.share(d);
 }
 $('send').addEventListener('click', () => {

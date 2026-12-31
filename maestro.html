@@ -1746,8 +1746,8 @@ let tryPt = null;
 function tryPoint(f, p) {
   const dx = p.x - f.sx, dy = p.y - f.sy, d = Math.hypot(dx, dy); if (d < 16 && !f.slid) return;
   if (!f.slid) { f.slid = true; learn('glove'); f.base = new Map(SECS.map(c => [c, c.n])); f.w = new Map(); oTaught.num = true; mBase = null; }
-  const g = pit(), h = d > 1 ? dx / d : 0, s = clamp((Math.abs(h) - 0.15) / 0.4, 0, 1), aim = s * s * (3 - 2 * s), at = Math.sign(h) * 0.85 * clamp((Math.abs(h) - 0.15) / 0.6, 0, 1), down = dy > 0.4 * d, steps = Math.round(d / 26) * (down ? -1 : 1);
-  for (const c of SECS) { const u = clamp((secPos(c).x - g.cx) / (g.RX * 0.8), -1, 1), w = 1 - aim + aim * clamp(1.25 - Math.abs(u - at) / 0.62, 0, 1); f.w.set(c, d < 16 ? 0 : w); const n = clamp(f.base.get(c) + Math.round(steps * w), 0, LVMAX); if (n !== c.n) setLevel(c, n); }
+  const g = pit(), h = d > 1 ? dx / d : 0, s = clamp((Math.abs(h) - 0.15) / 0.4, 0, 1), aim = s * s * (3 - 2 * s), at = Math.sign(h) * 0.85 * clamp((Math.abs(h) - 0.15) / 0.6, 0, 1), down = dy > 0.4 * d, far = clamp((d - 14) / Math.max(30, (tryGeo().glv.r || 64) * 0.9 - 14), 0, 1);   /* Dec 31 16:53: "make the hand have more range in it because I notice when I get back towards the back arrow, it totally silences the orchestra. So let's give it more range all the way around": the pad's whole radius is now the whole way, from where each one is up to the top, or down to their quietest; the hand never silences anyone who is playing */
+  for (const c of SECS) { const u = clamp((secPos(c).x - g.cx) / (g.RX * 0.8), -1, 1), w = 1 - aim + aim * clamp(1.25 - Math.abs(u - at) / 0.62, 0, 1); f.w.set(c, d < 16 ? 0 : w); const b0 = f.base.get(c), n = clamp(down ? b0 - Math.round(far * w * Math.max(0, b0 - 1)) : b0 + Math.round(far * w * (LVMAX - b0)), 0, LVMAX); if (n !== c.n) setLevel(c, n); }
   tryPt = d < 16 ? null : f.w;
 }
 /* How they play follows how loud (15:37: "if we're making it quieter, certain instruments switch to pizzicato automatically. If we're making it louder, they don't. That way, when people are playing it, they're really feeling the dynamics").
