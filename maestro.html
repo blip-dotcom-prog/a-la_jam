@@ -423,13 +423,13 @@ const VOICE = {
   cellos: { type: 'sawtooth', cut: 1150, peak: 0.12, att: 0.02, rel: 0.09, det: [-4, 4] },
   basses: { type: 'sawtooth', cut: 520, peak: 0.24, att: 0.04, rel: 0.1, det: [0] },
   horns: { type: 'sawtooth', cut: 900, peak: 0.13, att: 0.09, rel: 0.16, det: [-3, 3], sweep: true, q: 1.4 } };
-const SECS = ['violins', 'violas', 'cellos', 'basses', 'horns', 'timpani'].map(id => ({ id, n: 2, onAt: 0, bus: null, q: [], pulse: -1e9, runAt: -1e9, seed: Math.random() * 99 }));
+const SECS = ['violins', 'violas', 'cellos', 'basses', 'horns', 'woodwinds', 'timpani'].map(id => ({ id, n: 2, onAt: 0, bus: null, q: [], pulse: -1e9, runAt: -1e9, seed: Math.random() * 99 }));
 const SEC = Object.fromEntries(SECS.map(c => [c.id, c]));
 /* The orchestra as a seating chart, the way you pick a seat for a concert: a half circle of sections in tiers, pushed back from you.
    You stand at the podium, bottom middle. Strings fill the near tier, left to right. Horns and timpani sit in the far tier. */
-const PIT = { violins: [0, 180, 136], violas: [0, 134, 91], cellos: [0, 89, 46], basses: [0, 44, 0], horns: [1, 152, 92], timpani: [1, 88, 28] };   // tier, from angle, to angle
+const PIT = { violins: [0, 180, 136], violas: [0, 134, 91], cellos: [0, 89, 46], basses: [0, 44, 0], horns: [1, 152, 112], woodwinds: [1, 110, 70], timpani: [1, 68, 28] };   // tier, from angle, to angle (Henry, Dec 30, 16:51: "bringing the woodwinds in and splitting horns and woodwinds? Especially oboe. I love oboe")
 const RING = [[0.45, 0.71], [0.75, 1]];   // room in the middle for a podium big enough to read and to press
-const FAMILY = { violins: ['#F49AC2', '#C2407E'], violas: ['#F49AC2', '#C2407E'], cellos: ['#F49AC2', '#C2407E'], basses: ['#F49AC2', '#C2407E'], horns: ['#C7B3F5', '#6A47C4'], timpani: ['#C7B3F5', '#6A47C4'] };
+const FAMILY = { violins: ['#F49AC2', '#C2407E'], violas: ['#F49AC2', '#C2407E'], cellos: ['#F49AC2', '#C2407E'], basses: ['#F49AC2', '#C2407E'], horns: ['#C7B3F5', '#6A47C4'], woodwinds: ['#C7B3F5', '#6A47C4'], timpani: ['#C7B3F5', '#6A47C4'] };
 function pit() {                            // sized to the screen: a phone held upright gets a taller half circle; a phone on its side gets a low, wide one
   if (!camOn && W < H) {                     // an upright phone (Henry, Dec 30: "the orchestra looks really narrow and jammed in there"): rows of seats across the whole width, bowed a little round the podium
     const top = 118, bow = 50, cy = H - 168; return { cx: W / 2, cy, RX: W * 0.485, RY: cy - top - bow, bow, k0: 0.66, rows: true, ring: [[0.34, 0.65], [0.69, 1]], pod: 0.28 };   // (11:42: "let's just make it a curve. As if… there's like a few seats in the front and more in the back")
@@ -438,7 +438,7 @@ function pit() {                            // sized to the screen: a phone held
   const tall = W < H ? 1.2 : 0.72, RX = Math.min(W * 0.47, (H - 196) / tall), RY = RX * tall;
   return { cx: W / 2, cy: Math.min(Math.max(100 + RY, H * 0.5), H - 96), RX, RY };
 }
-const PITR = { ...PIT, horns: [1, 180, 92], timpani: [1, 88, 0] };              // in rows, the back row runs the full width
+const PITR = { ...PIT, horns: [1, 180, 122], woodwinds: [1, 118, 62], timpani: [1, 58, 0] };              // in rows, the back row runs the full width
 const pitOf = (g, c) => (g.rows ? PITR : PIT)[c.id], ringOf = g => g.ring || RING, podOf = g => g.pod || POD;
 const pitPt = (g, a, f) => { if (g.rows) { const u = (90 - a) / 90; return [g.cx + u * g.RX * (g.k0 + (1 - g.k0) * f), g.cy - f * (g.RY + g.bow * (1 - u * u))]; } return [g.cx + Math.cos(a * Math.PI / 180) * g.RX * f, g.cy - Math.sin(a * Math.PI / 180) * g.RY * f]; };
 function secPos(c) { const g = pit(), [ring, a0, a1] = pitOf(g, c), [ri, ro] = ringOf(g)[ring], [x, y] = pitPt(g, (a0 + a1) / 2, (ri + ro) / 2); return { x, y, r: (g.rows ? Math.min(g.RX * 0.5, g.RY) : g.RX) * (ro - ri) / 2 }; }
@@ -461,7 +461,7 @@ const oTaught = { sel: false, num: false, cut: false, all: false, stop: false, g
 const LEVELG = [0, 0.3, 0.45, 0.62, 0.8, 1];   // how loud a group is at each intensity, 0 (silent) to 5 (everything)
 /* Where everyone sits, as you hear it from the podium: [left to right, how much of the hall]. It matches the chart: violins on your left, basses on your right,
    horns and timpani further back, so more of their sound is the room. In headphones the stage is wide; from a phone's speaker it is narrower, so nothing vanishes. */
-const STAGE = { violins: [-0.8, 0.2], violas: [-0.28, 0.22], cellos: [0.3, 0.22], basses: [0.8, 0.24], horns: [-0.4, 0.4], timpani: [0.45, 0.42] };
+const STAGE = { violins: [-0.8, 0.2], violas: [-0.28, 0.22], cellos: [0.3, 0.22], basses: [0.8, 0.24], horns: [-0.5, 0.4], woodwinds: [0, 0.34], timpani: [0.5, 0.42] };
 let stageWide = false;
 function setStage(wide) { stageWide = wide; $('wideBtn').setAttribute('aria-pressed', wide); if (orch && orch.low) orch.low.frequency.value = wide ? 30 : 95; if (orch) for (const c of SECS) if (c.pan) c.pan.pan.value = STAGE[c.id][0] * (wide ? 1 : 0.45); }
 function hallIR() {                          // a made-up concert hall: a few early echoes off the walls, then a long warm tail that loses its top as it fades
@@ -504,7 +504,7 @@ async function loadSamples() {
     await Promise.all(jobs); SMP = S; smpState = 'ready';
   } catch (err) { smpState = 'failed'; }   // the drawn sounds carry on
 }
-const SKEY = { violins: 'vn', violas: 'va', cellos: 'vc', basses: 'cb', horns: 'hn' }, SGAIN = { violins: 0.34, violas: 0.3, cellos: 0.36, basses: 0.5, horns: 0.34 };
+const SKEY = { violins: 'vn', violas: 'va', cellos: 'vc', basses: 'cb', horns: 'hn', woodwinds: 'ob' }, SGAIN = { violins: 0.34, violas: 0.3, cellos: 0.36, basses: 0.5, horns: 0.34, woodwinds: 0.3 }, STR = ['violins', 'violas', 'cellos', 'basses'];
 const nearest = (set, m) => set.reduce((a, e) => Math.abs(e.m - m) < Math.abs(a.m - m) ? e : a);
 const VOICES = new Set();
 function sampPlay(dest, e, m, t, dur, gain, ring) {
@@ -517,7 +517,8 @@ function sampPlay(dest, e, m, t, dur, gain, ring) {
 }
 function sampBow(c, t, m, dur, loud) {
   const k = SKEY[c.id]; if (!k) return false;
-  const str = k !== 'hn', art = plucked(c) ? 'piz' : str && c.trem && SMP[k + '_tre'] ? 'tre' : !str && c.pizz ? 'mut' : dur < 0.24 ? (str ? 'spi' : 'sta') : c.n <= 2 && SMP[k + '_sof'] ? 'sof' : 'sus';   // at 1 and 2 the notes are the ones recorded softly; two taps on the horns: muted
+  if (k === 'ob') while (m < 58) m += 12;                                                                // the oboe starts at the B flat below middle C
+  const str = STR.includes(c.id), art = plucked(c) ? 'piz' : str && c.trem && SMP[k + '_tre'] ? 'tre' : k === 'hn' && c.pizz ? 'mut' : dur < 0.24 || (k === 'ob' && c.pizz) ? (str ? 'spi' : 'sta') : c.n <= 2 && SMP[k + '_sof'] ? 'sof' : 'sus';   // two taps on the woodwinds: short notes   // at 1 and 2 the notes are the ones recorded softly; two taps on the horns: muted
   sampPlay(art === 'mut' && c.mlp ? c.mlp : c.bus, nearest(SMP[k + '_' + art], m), m, t, art === 'piz' || art === 'spi' || art === 'sta' ? null : Math.max(dur, 0.2), (art === 'mut' ? 0.55 : 1) * SGAIN[c.id] * loud * (art === 'piz' ? 1.3 : art === 'sus' ? 1 : 1.15), 0.08); c.q.push(t); return true;
 }
 function bow(c, t, m, dur, v, loud = 1) {     // one bowed or blown note
@@ -820,9 +821,9 @@ function scorePiece(def) {
       }
     };
   }
-  for (const c of SECS) if (!part[c.id]) part[c.id] = () => {};
+  for (const c of SECS) if (!part[c.id] && c.id !== 'woodwinds') part[c.id] = () => {};
   const bars = Math.ceil(steps / 16);
-  return { name: def.name, start: def.start, step: 60 / def.bpm / 4, bars, pizz: def.pizz || [], ch: Array(bars).fill([0, 4, 7]), tune: Array(bars).fill([[0, 60, 4]]), part, scale: () => [0, 2, 4, 5, 7, 9, 11] };
+  return { name: def.name, start: def.start, lead: def.lead, step: 60 / def.bpm / 4, bars, pizz: def.pizz || [], ch: Array(bars).fill([0, 4, 7]), tune: Array(bars).fill([[0, 60, 4]]), part, scale: () => [0, 2, 4, 5, 7, 9, 11] };
 }
 const rpt = (...xs) => xs.join(' | ');
 /* Grieg, In the Hall of the Mountain King (1875). The tune and its bass, from the score; laid out for our six sections.
@@ -830,7 +831,8 @@ const rpt = (...xs) => xs.join(' | ');
 const GA = 'b2:2 c#3:2 d3:2 e3:2 f#3:2 d3:2 f#3:4 | f3:2 c#3:2 f3:4 e3:2 c3:2 e3:4 | b2:2 c#3:2 d3:2 e3:2 f#3:2 d3:2 f#3:2 b3:2 | a3:2 f#3:2 d3:2 f#3:2 a3:8';
 const GB = 'f#3:2 g#3:2 a#3:2 b3:2 c#4:2 a#3:2 c#4:4 | d4:2 a#3:2 d4:4 c#4:2 a#3:2 c#4:4 | f#3:2 g#3:2 a#3:2 b3:2 c#4:2 a#3:2 c#4:4 | d4:2 a#3:2 d4:4 c#4:8';
 const form = (a, b) => rpt(a, a, b, b, a, a);
-const GRIEG = scorePiece({ name: 'Grieg: Mountain King', bpm: 112, pizz: ['violins', 'violas', 'cellos', 'basses'], start: { cellos: 2, basses: 2 }, lines: {
+const GRIEG = scorePiece({ name: 'Grieg: Mountain King', bpm: 112, pizz: ['violins', 'violas', 'cellos', 'basses'], start: { cellos: 1, basses: 1 }, lead: () => ['cellos', 'violins'], lines: {
+  woodwinds: [{ notes: form(GA, GB), up: 12, short: true }],
   cellos: [{ notes: form(GA, GB), short: true }],
   violins: [{ notes: form(GA, GB), up: 24, short: true }],
   basses: [{ notes: form('b1:4 f#2:4 b1:4 f#2:4 | b1:4 f#2:4 b1:4 f#2:4 | b1:4 f#2:4 b1:4 f#2:4 | d2:4 a2:4 d2:4 a2:4', 'f#2:4 c#3:4 f#2:4 c#3:4 | d2:4 a#2:4 f#2:4 c#3:4 | f#2:4 c#3:4 f#2:4 c#3:4 | d2:4 a#2:4 f#2:4 c#3:4'), short: true }],
@@ -843,7 +845,7 @@ const GRIEG = scorePiece({ name: 'Grieg: Mountain King', bpm: 112, pizz: ['violi
 /* Beethoven, Symphony No. 7, second movement, Allegretto (1812): the 24-bar theme, from the string parts of the score. Violas, cellos and basses have it as written;
    the violins have it an octave up, as the second violins do when they come in; the horns carry the long singing line that the violas and cellos play over it.
    Two of Beethoven's bars are one of ours, so the beat pattern still counts four. The timpani part is ours: he keeps them silent here. */
-const BEET = scorePiece({ name: 'Beethoven: Seventh', bpm: 76, start: { violas: 2, cellos: 2, basses: 2 }, lines: {
+const BEET = scorePiece({ name: 'Beethoven: Seventh', bpm: 76, start: { violas: 1, cellos: 1, basses: 1 }, lead: () => ['woodwinds'], lines: {
   violas: [{ notes: rpt('e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3:2 d3+f#3:2 e3+g3:4 e3+g3:4', 'd3+g3:4 c3+g3:2 d3+g3:2 e3+g3:4 r:4',
     'g3:4 g3:2 a3:2 b3:4 b3:4', 'f#3:4 f#3:2 g#3:2 a3:4 a3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3+f#3:2 e3+g#3:2 e3+a3:4 r:4',
     'g3:4 g3:2 a3:2 b3:4 b3:4', 'f#3:4 f#3:2 g#3:2 a3:4 a3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3+f#3:2 e3+g#3:2 e3+a3:4 r:4') }],
@@ -856,9 +858,12 @@ const BEET = scorePiece({ name: 'Beethoven: Seventh', bpm: 76, start: { violas: 
   violins: [{ notes: rpt('e4:4 e4:2 e4:2 e4:4 e4:4', 'e4:4 e4:2 e4:2 e4:4 e4:4', 'e4:4 e4:2 f#4:2 g4:4 g4:4', 'g4:4 g4:2 g4:2 g4:4 r:4',
     'g4:4 g4:2 a4:2 b4:4 b4:4', 'f#4:4 f#4:2 g#4:2 a4:4 a4:4', 'e4:4 e4:2 e4:2 e4:4 e4:4', 'e4:4 f#4:2 g#4:2 a4:4 r:4',
     'g4:4 g4:2 a4:2 b4:4 b4:4', 'f#4:4 f#4:2 g#4:2 a4:4 a4:4', 'e4:4 e4:2 e4:2 e4:4 e4:4', 'e4:4 f#4:2 g#4:2 a4:4 r:4') }],
-  horns: [{ notes: rpt('c4:8 b3:8', 'd4:6 c4:1 b3:1 b3:2 c4:2 c4:4', 'c4:6 c4:1 d4:1 d#4:2 e4:2 e4:2 e4:2', 'f4:6 e4:1 d4:1 d4:2 e4:2 e4:4',
+  woodwinds: [{ up: 12, notes: rpt('c4:8 b3:8', 'd4:6 c4:1 b3:1 b3:2 c4:2 c4:4', 'c4:6 c4:1 d4:1 d#4:2 e4:2 e4:2 e4:2', 'f4:6 e4:1 d4:1 d4:2 e4:2 e4:4',
     'e4:8 d#4:8', 'd4:2 b3:1 c#4:1 d4:2 e4:1 d4:1 d4:2 c#4:2 c4:4', 'c4:8 b3:4 c4:4', 'd4:6 c4:1 b3:1 a3:2 a3:1 b3:1 c4:2 c4:1 d4:1',
     'e4:8 d#4:8', 'd4:2 b3:1 c#4:1 d4:2 e4:1 d4:1 d4:2 c#4:2 c4:4', 'c4:8 b3:4 c4:4', 'd4:6 c4:1 b3:1 a3:4 r:4') }],
+  horns: [{ notes: rpt('c4:8 b3:8', 'd4:6 c4:1 b3:1 b3:2 c4:2 c4:4', 'c4:6 c4:1 d4:1 d#4:2 e4:2 e4:2 e4:2', 'f4:6 e4:1 d4:1 d4:2 e4:2 e4:4',
+    'e4:8 d#4:8', 'd4:2 b3:1 c#4:1 d4:2 e4:1 d4:1 d4:2 c#4:2 c4:4', 'c4:8 b3:4 c4:4', 'd4:6 c4:1 b3:1 a3:2 a3:1 b3:1 c4:2 c4:1 d4:1',
+    'e4:8 d#4:8', 'd4:2 b3:1 c#4:1 d4:2 e4:1 d4:1 d4:2 c#4:2 c4:4', 'c4:8 b3:4 c4:4', 'd4:6 c4:1 b3:1 a3:4 r:4'), loud: 0.55 }],
   timpani: [
     { inst: 'timp', to: 3, loud: 0.7, notes: rpt('a2:4 r:12', 'e2:4 r:12', 'a2:4 r:12', 'r:16', 'r:16', 'r:16', 'a2:4 r:12', 'e2:4 r:4 a2:4 r:4', 'r:16', 'r:16', 'a2:4 r:12', 'e2:4 r:4 a2:4 r:4') },
     { inst: 'timp', from: 4, notes: rpt('a2:4 a2:2 a2:2 e2:4 e2:4', 'e2:4 e2:2 e2:2 a2:4 a2:4', 'a2:4 a2:2 a2:2 a2:4 a2:4', 'r:16', 'r:16', 'r:8 a2:4 a2:4', 'a2:4 a2:2 a2:2 e2:4 a2:4', 'e2:4 e2:2 e2:2 a2:4 r:4',
@@ -870,17 +875,28 @@ function mallet(c, t, m, v) {
   if (SMP && SMP.mb) { sampPlay(c.bus, nearest(SMP.mb, m), m, t, null, 0.6 * v, 0); c.q.push(t); return; }
   const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz(m); env(g, t, 0.3 * v, 0.002, 0.01, 0.22); o.connect(g); g.connect(c.bus); o.start(t); o.stop(t + 0.3); c.q.push(t);
 }
-const CH5 = [[2, 6, 9], [2, 6, 9], [11, 2, 6], [11, 2, 6], [7, 11, 2], [7, 11, 2], [9, 1, 4], [9, 1, 4]];
-const PAT5 = [66, 69, 74, 71, 69, 76, 74, 69, 66, 71, 74, 69, 71, 76, 69, 74], ON5 = [1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1];
+/* Two parts, eight bars each (16:51: "it would be interesting to have Gallop move into some different sections, kind of like what we did with Caper"):
+   the first sits on D; the second lifts to G and climbs back by way of A. The oboe sings one long tune across both, over the pulse. */
+const CH5 = [[2, 6, 9], [2, 6, 9], [11, 2, 6], [11, 2, 6], [7, 11, 2], [7, 11, 2], [9, 1, 4], [9, 1, 4], [7, 11, 2], [7, 11, 2], [4, 7, 11], [4, 7, 11], [9, 1, 4], [9, 1, 4], [9, 1, 4], [9, 1, 4]];
+const PAT5A = [66, 69, 74, 71, 69, 76, 74, 69, 66, 71, 74, 69, 71, 76, 69, 74], ON5A = [1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1];
+const PAT5B = [71, 74, 78, 74, 76, 79, 78, 74, 71, 76, 78, 74, 76, 81, 78, 76], ON5B = [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1];
+let PAT5 = PAT5A, ON5 = ON5A;
+const OBOE5 = [[[0, 81, 12], [12, 78, 4]], [[0, 76, 16]], [[0, 78, 12], [12, 74, 4]], [[0, 71, 16]], [[0, 79, 12], [12, 83, 4]], [[0, 81, 8], [8, 79, 8]], [[0, 76, 12], [12, 81, 4]], [[0, 73, 8], [8, 76, 8]],
+  [[0, 83, 12], [12, 79, 4]], [[0, 74, 16]], [[0, 76, 12], [12, 79, 4]], [[0, 83, 16]], [[0, 81, 8], [8, 85, 8]], [[0, 76, 16]], [[0, 73, 8], [8, 76, 8]], [[0, 81, 16]]];
 const breath = (bar, s, off) => 0.3 + 0.7 * Math.sin(Math.PI * ((((bar % 2) * 16 + s + off) % 32) / 32));     // in over a bar, out over a bar
 const PART5 = {
+  woodwinds(c, t, s, bar, ch, n, h) {          // the oboe: the tune. At 1 only the first note of each bar; held up, a second oboe a sixth below
+    for (const [st, m, len] of OBOE5[bar]) if (st === s && (n >= 2 || st === 0)) { bow(c, t, m, len * O_STEP * 0.95, VOICE.horns, 1); if (n >= 4) bow(c, t, under(ch, m - 4), len * O_STEP * 0.95, VOICE.horns, 0.6); }
+  },
   violins(c, t, s, bar, ch, n, h) {
+    PAT5 = bar >= 8 ? PAT5B : PAT5A; ON5 = bar >= 8 ? ON5B : ON5A;
     if (s % 2) return; const i = (bar % 2) * 8 + s / 2;
     if (n <= 1) { if (s % 4 === 0) bow(c, t, 74, 0.8 * O_STEP, VOICE.spic, 0.6); return; }
     if (ON5[i] || (n >= 4 && h >= 3)) bow(c, t, PAT5[i], 0.85 * O_STEP, VOICE.spic, ON5[i] ? 0.9 : 0.5);                 // the pattern; held up, its gaps fill in
     if (n >= 4 && ON5[i] && i % 3 === 0) bow(c, t, PAT5[i] + 12, 0.85 * O_STEP, VOICE.spic, 0.55);
   },
   violas(c, t, s, bar, ch, n, h) {
+    PAT5 = bar >= 8 ? PAT5B : PAT5A; ON5 = bar >= 8 ? ON5B : ON5A;
     if (s % 2) return; const i = ((bar % 2) * 8 + s / 2 + (n >= 4 && h >= 4 ? 14 : 15)) % 16;                           // the same pattern, one note behind; held up long enough, it slips to two
     if (n <= 1) { if (s % 4 === 2) bow(c, t, 62, 0.8 * O_STEP, VOICE.spic, 0.6); return; }
     if (ON5[i] || (n >= 4 && h >= 3)) bow(c, t, PAT5[i] - 12, 0.85 * O_STEP, VOICE.spic, ON5[i] ? 0.9 : 0.5);
@@ -907,27 +923,29 @@ const PART5 = {
     if (n >= 4 && h >= 4 && s % 8 === 0) mallet(c, t, a - 12, 0.7);
     if (n >= 2 && s === 0 && bar % 2 === 0) timp(c, t, near(ch[0], 45), 0.4);                                           // one soft stroke marks each new chord
   } };
-const P5 = { name: 'Gallop', step: 60 / 104 / 4, ch: CH5, tune: Array(8).fill([[0, 74, 4]]), part: PART5, scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 2, cellos: 2 } };
+const P5 = { name: 'Gallop', step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, cellos: 1 } };
 /* Le Canon: ours (Henry, Dec 30, 12:23: "rewrite Pachelbel's canon, and we'll just call it Le Canon… so many people have heard it at weddings nonstop").
    The same idea, none of his notes: eight bass notes going round, in E minor this time, and four phrases written to fit over them, one waiting in each section.
    Two bars, so everything comes round every eight beats: bring a line in, take one out, like a DJ with a record. Held at 4 or 5 a section moves on to its busier phrase. */
 const C1 = 'g5:4 e5:4 d5:4 f#5:4 | e5:4 g5:4 f#5:4 d#5:4', C2 = 'b4:4 c5:4 b4:4 a4:4 | c5:4 b4:4 b4:4 f#4:4';
 const C3 = 'e4:2 g4:2 c5:2 g4:2 b4:2 d5:2 a4:2 f#4:2 | a4:2 c5:2 b4:2 g4:2 f#4:2 b4:2 d#5:2 b4:2', C4 = 'b4:2 e5:2 g5:2 e5:2 d5:2 g5:2 a5:2 f#5:2 | e5:2 c5:2 b4:2 e5:2 d#5:2 f#5:2 b5:3 a5:1';
-const CANON = scorePiece({ name: 'Le Canon', bpm: 66, start: { cellos: 2, basses: 2 }, lines: {
+const CANON = scorePiece({ name: 'Le Canon', bpm: 66, start: { cellos: 1, basses: 1 }, lead: () => ['violins'], lines: {
   basses: [{ notes: 'e2:4 c2:4 g1:4 d2:4 | a1:4 e2:4 b1:4 b1:4' }],
   cellos: [{ to: 3, notes: 'e3:4 c3:4 g2:4 d3:4 | a2:4 e3:4 b2:4 b2:4' }, { from: 4, notes: C3, up: -12 }],
   violas: [{ to: 3, notes: C2 }, { from: 4, notes: C3 }],
   violins: [{ to: 3, notes: C1 }, { from: 4, notes: C4 }],
   horns: [{ notes: C2, up: -12, loud: 0.8 }, { from: 4, notes: C1, up: -12, loud: 0.7 }],
+  woodwinds: [{ to: 3, notes: C2 }, { from: 4, notes: C4 }],
   timpani: [{ inst: 'timp', to: 3, loud: 0.7, notes: 'e3:4 r:28' }, { inst: 'timp', from: 4, notes: 'e3:4 r:4 b2:4 r:4 | r:4 e3:4 b2:4 b2:4' }, { inst: 'roll', from: 5, notes: 'r:24 b2:8' }] } });
-const PIECES = [P5, BEET, CANON, GRIEG, P4, P3, P2, P1];   /* (Henry, Dec 30, 16:29: "let's make Beethoven 7th the second song") */ let piece = 0, BARS = 8, oTempo = 1;
-function usePiece(i) { piece = i; const P = PIECES[i]; oTempo = 1; O_STEP = P.step; BARS = P.bars || 8; OCH = P.ch; TUNE = P.tune; PART = P.part; scaleOf = P.scale; for (const c of SECS) { c.pizz = (P.pizz || []).includes(c.id); c.trem = false; } }
+const PIECES = [P5, BEET, CANON, GRIEG, P4, P3, P2, P1];   /* (Henry, Dec 30, 16:29: "let's make Beethoven 7th the second song") */ let piece = 0, BARS = 8, oTempo = 1, oTempoAim = 1;
+function usePiece(i) { piece = i; const P = PIECES[i]; oTempo = oTempoAim = 1; O_STEP = P.step; BARS = P.bars || 8; OCH = P.ch; TUNE = P.tune; PART = P.part; scaleOf = P.scale; for (const c of SECS) { c.pizz = (P.pizz || []).includes(c.id); c.trem = false; } }
 usePiece(0);
 function orchStep(n, t) {
   const s = n % 16, bar = Math.floor(n / 16) % BARS;
   if (s % 4 === 0) orch.beats.push({ t, i: s / 4 });
   if (s === 0) for (const c of SECS) c.heat = c.n >= 4 ? Math.min(8, (c.heat || 0) + 1) : 0;   // how many bars a section has been held up high
-  for (const c of SECS) if (c.n && t >= c.onAt - 0.001) PART[c.id](c, t, s, bar, OCH[bar], c.n, c.heat || 0);
+  for (const c of SECS) if (c.n && t >= c.onAt - 0.001) (PART[c.id] || PART.horns)(c, t, s, bar, OCH[bar], c.n, c.heat || 0);   // a piece with no woodwind part of its own: the oboe takes the horns' line
+  if (Math.abs(oTempoAim - oTempo) > 0.001) { oTempo += (oTempoAim - oTempo) * 0.07; O_STEP = PIECES[piece].step / oTempo; }   // the orchestra leans into a new tempo over a bar or so (16:51: "I like that the orchestra lags a little bit")
 }
 function orchRun() {
   if (!orch || !oLive || ac.state !== 'running') return;
@@ -937,7 +955,7 @@ function orchRun() {
 function orchStart() {
   if (!started || !ac) return; oPaused = false; showPlay(); hintAt = performance.now(); orchInit(); loadSamples(); /* (Henry, Dec 30: "some weird room noise": the hush of the hall is off) */ clearInterval(oTimer);
   const st0 = PIECES[piece].start;                                                              // a piece can say who begins; the rest wait for you
-  for (const c of SECS) { c.n = st0 ? (st0[c.id] || 0) : 2; c.onAt = 0; c.bus.gain.value = LEVELG[c.n]; if (c.tone) c.tone.frequency.value = TONE[c.n]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
+  for (const c of SECS) { c.n = (st0 || START0)[c.id] || 0; c.onAt = 0; c.bus.gain.value = LEVELG[c.n]; if (c.tone) c.tone.frequency.value = TONE[c.n]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
   const t = ac.currentTime; orch.bus.gain.cancelScheduledValues(t); orch.bus.gain.setTargetAtTime(0.8, t, 0.03);
   oN = 0; oT = t + 0.15; oLive = true; mKey = null; mSel = null; mAim = null; mOK = false; mPointT = 0; oTimer = setInterval(orchRun, 40); orchRun();
 }
@@ -949,6 +967,7 @@ function placePlay() {                     // (16:29: "it sits right below the j
   if (b.dataset.css !== css) { b.dataset.css = css; b.style.cssText = css; }
 }
 function showPlay() { placePlay(); const b = $('playBtn'); b.hidden = !started || mode !== 'conduct'; const on = !oPaused; if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = on ? STOP_SVG : PLAY_SVG; b.setAttribute('aria-label', on ? 'stop' : 'play'); } }
+const START0 = { cellos: 1, violas: 1 };          // (16:51: "when people start out, it should start out very chill so that they can build up the sound") every piece begins with one or two sections, at their quietest
 const POD = 0.28; let oPaused = false, podShow = null;
 function orchPause(on) {                   // a tap on the podium: everyone stops where they are, and carries on from there
   if (!orch || !started) return; const t = ac.currentTime;
@@ -960,7 +979,7 @@ function orchPause(on) {                   // a tap on the podium: everyone stop
 }
 /* What the podium is for, drawn on it: the middle stops and starts the orchestra; the arrow up and down is everyone louder or softer;
    the arrow across is slower or faster. While you slide, it shows what you are changing. */
-const LEFTG = ['violins', 'violas', 'horns'], RIGHTG = ['cellos', 'basses', 'timpani'];
+const LEFTG = ['violins', 'violas', 'horns', 'woodwinds'], RIGHTG = ['cellos', 'basses', 'timpani', 'woodwinds'];
 function podMarks(g, line, at) {             // the podium is a drawn joystick: straight up or down is everyone; lean it left or right and only that side of the orchestra follows
   const cx = g.cx, cy = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, u = clamp(Math.min(g.RX, g.RY) * podOf(g) * 0.3, 9, g.rows ? 32 : 22), ink = '#2A1233';
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ink; ctx.fillStyle = ink;
@@ -979,8 +998,8 @@ function podMarks(g, line, at) {             // the podium is a drawn joystick: 
 const TLO = 0.87, TSPAN = 1.15 / 0.87;                                           // (Henry, Dec 30: "you only really need to jog it sort of 5 to 10 to like 15 maybe beats per minute. Otherwise you're going to derail the orchestra")
 const beatBox = () => { if (W < H && !camOn) { const g = pit(); return { x: 44, y: g.cy - g.RY * g.pod * 0.5, r: 20 }; } return W < H ? { x: 58, y: H - 112, r: 23 } : { x: 56, y: H - 50, r: 23 }; };   // upright, the beat sits beside the podium, so the tempo has the whole width          // upright, both sit well above the phone's bottom edge
 const tempoGeo = () => W < H ? (camOn ? { x0: 128, x1: W - 34, y: H - 112 } : { x0: 40, x1: W - 40, y: H - 108 }) : { x0: W / 2 - 220, x1: W / 2 + 220, y: H - 36 };
-const tempoPos = () => Math.log(oTempo / TLO) / Math.log(TSPAN);
-function tempoAt(x) { const t = tempoGeo(); oTempo = TLO * Math.pow(TSPAN, clamp((x - t.x0) / (t.x1 - t.x0), 0, 1)); if (Math.abs(oTempo - 1) < 0.012) oTempo = 1; O_STEP = PIECES[piece].step / oTempo; podShow = { tempo: true, at: performance.now() }; }
+const tempoPos = () => Math.log(oTempoAim / TLO) / Math.log(TSPAN);
+function tempoAt(x) { const t = tempoGeo(); oTempoAim = TLO * Math.pow(TSPAN, clamp((x - t.x0) / (t.x1 - t.x0), 0, 1)); if (Math.abs(oTempoAim - 1) < 0.012) oTempoAim = 1; podShow = { tempo: true, at: performance.now() }; }
 function tempoDraw(at) {
   const t = tempoGeo(), kx = t.x0 + (t.x1 - t.x0) * tempoPos(), mid = t.x0 + (t.x1 - t.x0) * Math.log(1 / TLO) / Math.log(TSPAN);
   ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#C7B3F5';
@@ -991,8 +1010,12 @@ function tempoDraw(at) {
   label('slow', t.x0 + 4, t.y + 21, 16, '#C7B3F5', 0.75); label('fast', t.x1 - 4, t.y + 21, 16, '#C7B3F5', 0.75);
 }
 let pizzKnown = false, hintAt = 0; try { pizzKnown = localStorage.getItem('alajam.maestro.pizz') === '1'; } catch (e) {}
-const plucked = c => !!SKEY[c.id] && c.id !== 'horns' && !c.trem && (c.pizz || c.n === 1);   // (Henry, Dec 30: "when you bring the band down quieter, more pizzicato kicks in") at its quietest a string section plucks by itself
+const plucked = c => STR.includes(c.id) && !c.trem && (c.pizz || c.n === 1);   // (Henry, Dec 30: "when you bring the band down quieter, more pizzicato kicks in") at its quietest a string section plucks by itself
 function orchStop() { oLive = false; clearInterval(oTimer); if (orch) { orch.bus.gain.setTargetAtTime(0, ac.currentTime, 0.08); orch.hush.gain.setTargetAtTime(0, ac.currentTime, 0.3); } }
+/* Hold a section (16:51: "The hold a section to hear it alone. Let's give it a try"): while your finger stays on it, the others drop away; let go and they come back as they were. */
+let soloC = null;
+function soloOn(c) { if (!orch) return; soloC = c; const t = ac.currentTime; for (const o of SECS) o.bus.gain.setTargetAtTime(o === c ? LEVELG[Math.max(c.n, 2)] : 0, t, 0.05); }
+function soloOff() { if (!orch || !soloC) return; soloC = null; const t = ac.currentTime; for (const o of SECS) o.bus.gain.setTargetAtTime(LEVELG[o.n], t, 0.08); }
 function setLevel(c, n) {
   if ((!oLive && !oPaused) || c.n === n) return; c.n = n; const t = ac.currentTime;   // while it is stopped you can still set every section, ready for the start
   c.bus.gain.cancelScheduledValues(t); c.bus.gain.setTargetAtTime(LEVELG[n], t, n ? 0.07 : 0.04); if (c.tone) c.tone.frequency.setTargetAtTime(TONE[n], t, 0.12);
@@ -1077,24 +1100,26 @@ function orchDraw(now, coarse) {
   const beat = Math.exp(-(now - oBeat) / 140), cr = Math.exp(-(now - oCrash) / 350), sel = lead || mLock ? mSel : null, all = sel === ALL;
 
   if (cr > 0.02) { ctx.strokeStyle = '#F49AC2'; ctx.lineWidth = 3; ctx.globalAlpha = cr; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r1 = 16 + (1 - cr) * 40; ctx.beginPath(); ctx.moveTo(g.cx + Math.cos(a) * r1, 30 + Math.sin(a) * r1); ctx.lineTo(g.cx + Math.cos(a) * (r1 + 14), 30 + Math.sin(a) * (r1 + 14)); ctx.stroke(); } ctx.globalAlpha = 1; }
+  const leadNow = (PIECES[piece].lead ? PIECES[piece].lead(Math.floor(oN / 16) % BARS) : ['violins']);
   for (const c of SECS) {
     while (c.q.length && c.q[0] <= at) { c.q.shift(); c.pulse = now; }
     const p = secPos(c), k = c.n ? Math.exp(-(now - c.pulse) / 170) : 0, lit = all || sel === c, [fill, deep] = FAMILY[c.id], span = g.RX * 0.42;
     if (lit) { ctx.save(); wedge(g, c, 0.05); ctx.clip(); scribble(p.x, p.y, span, '#F49AC2', 0.75, 5, c.seed + 20); ctx.restore(); }   // lit: a scribbled pink halo, not a glow
     wedge(g, c); ctx.fillStyle = theme.plum ? '#55295F' : 'rgba(39,34,29,0.07)'; ctx.fill();                                              // empty seats
     if (c.n) { ctx.save(); wedge(g, c, 0, 0, c.n / 5); ctx.clip(); ctx.fillStyle = fill; ctx.globalAlpha = 0.86 + 0.14 * k; ctx.fillRect(p.x - span * 2, p.y - span * 2, span * 4, span * 4); scribble(p.x, p.y, span, deep, 0.5 + 0.3 * k, 6.5, c.seed); ctx.restore(); }   // filled rows = how much they are giving
+    if (leadNow.includes(c.id) && !camOn) { ctx.save(); wedge(g, c); ctx.clip(); ctx.globalAlpha = 0.3 + 0.14 * Math.sin(now / 420); ctx.fillStyle = FAMILY[c.id][0] === '#F49AC2' ? '#9C7BE6' : '#F49AC2'; ctx.fillRect(p.x - span * 2, p.y - span * 2, span * 4, span * 4); ctx.restore(); }   // (16:51: "each section lighting up when it has the tunes… a little bit of pink or purple shading… whatever the opposite is")
     const [ring, a0, a1] = pitOf(g, c), [ri, ro] = ringOf(g)[ring];
     ctx.strokeStyle = line; ctx.lineWidth = 1.1; ctx.globalAlpha = 0.4;                                                                   // the rows of seats
     for (let r = 1; r < 5; r++) { ctx.beginPath(); for (let i = 0; i <= 10; i++) { const [x, y] = pitPt(g, a0 + (a1 - a0) * i / 10, (ri + (ro - ri) * r / 5) * (1 + wob(c.seed + r, i) * 0.008)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
     ctx.globalAlpha = 0.45; ctx.lineWidth = 1.3; ctx.save(); ctx.translate(2, 1.5); wedge(g, c); ctx.stroke(); ctx.restore();           // the ink line, gone over twice
     ctx.globalAlpha = 1; ctx.lineWidth = lit ? 3.6 : 2.3; ctx.lineJoin = 'round'; wedge(g, c); ctx.stroke();
-    label(((PIECES[piece].names || {})[c.id] || c.id) + (plucked(c) ? ' pizz.' : c.trem ? ' trem.' : !c.pizz ? '' : c.id === 'horns' ? ' muted' : c.id === 'timpani' ? ' rolls' : ''), p.x, p.y, Math.round(clamp(p.r * 0.48, 13, 27)), theme.ink, c.n ? 1 : 0.65);
+    label(((PIECES[piece].names || {})[c.id] || c.id) + (plucked(c) ? ' pizz.' : c.trem ? ' trem.' : !c.pizz ? '' : c.id === 'horns' ? ' muted' : c.id === 'woodwinds' ? ' short' : c.id === 'timpani' ? ' rolls' : ''), p.x, p.y, Math.round(clamp(p.r * 0.48, 13, 27)), theme.ink, c.n ? 1 : 0.65);
   }
   const pod = () => { const A0 = g.rows ? 150 : 180, A1 = g.rows ? 30 : 0; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / 12, podOf(g) * (1 + wob(77, i) * 0.02)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineTo(...pitPt(g, A1, 0)); ctx.lineTo(...pitPt(g, A0, 0)); ctx.closePath(); };   // the podium
   if (all) { ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.RX * 0.33, Math.PI, 2 * Math.PI); ctx.clip(); scribble(g.cx, g.cy - g.RY * 0.1, g.RX * 0.3, '#F49AC2', 0.75, 5, 61); ctx.restore(); }
   pod(); ctx.fillStyle = '#F7C9DD'; ctx.globalAlpha = all ? 1 : 0.85; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = line; ctx.lineWidth = all ? 3.4 : 2.3; ctx.stroke();
   ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; podMarks(g, line, at); tempoDraw(at); placePlay();
-  if (!pizzKnown && !camOn && at - hintAt < 9000) { const top = g.cy - g.RY - 18, [hx, hy] = top > 118 ? [g.cx, top] : pitPt(g, 90, 0.88); label('double tap a section', hx, hy, 21, '#F7C9DD', clamp((9000 - (at - hintAt)) / 800, 0, 1)); }   // the one thing nobody would guess (Henry: "I hate doing it, but I think we have to have a little tutorial")
+  if (!pizzKnown && !camOn && at - hintAt < 9000) { const top = g.cy - g.RY - 18, [hx, hy] = top > 118 ? [g.cx, top] : pitPt(g, 90, 0.88); label('double tap, or hold, a section', hx, hy, 21, '#F7C9DD', clamp((9000 - (at - hintAt)) / 800, 0, 1)); }   // the one thing nobody would guess (Henry: "I hate doing it, but I think we have to have a little tutorial")
   {                                          // the beat, drawn the way a conductor moves: 1 down, 2 in, 3 out, 4 up. The ball travels it; move your hand with it.
     const B = beatBox(), PT = [[B.x, B.y + B.r], [B.x - B.r, B.y + B.r * 0.15], [B.x + B.r, B.y + B.r * 0.15], [B.x, B.y - B.r]];
     ctx.strokeStyle = '#C7B3F5'; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(B.x, B.y, B.r + 20, B.r + 18, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
@@ -1359,7 +1384,7 @@ async function loadReader() {
     if (LIVE) { try { const r = await fetch('maestro/hand_landmarker.task'); if (r.ok) model = new Uint8Array(await r.arrayBuffer()); } catch (e) {} }
     if (!model) { const b64 = (await import('./maestro/hand_model.mjs')).default, bin = atob(b64); model = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) model[i] = bin.charCodeAt(i); }
     readerKit = { HandLandmarker: mod.HandLandmarker, model, files: await mod.FilesetResolver.forVisionTasks('lib/wasm') };
-    await makeReader(location.hash === '#cpu' ? 'CPU' : 'GPU');
+    await makeReader(/cpu/.test(location.hash) ? 'CPU' : 'GPU');
     readerState = 'ready'; if (!started) $('msg').textContent = '';
   } catch (e) {
     readerState = 'failed'; console.error('hand reader', e);
@@ -1448,7 +1473,7 @@ canvas.addEventListener('pointerdown', e => {
   if (mode === 'conduct') { const f = fingers.get(e.pointerId), tg = tempoGeo(), B = beatBox();
     if (Math.abs(p.y - tg.y) < 26 && p.x > tg.x0 - 22 && p.x < tg.x1 + 22) { f.tempo = f.slid = true; tempoAt(p.x); return; }
     if (Math.hypot(p.x - B.x, p.y - B.y) < B.r + 22) { f.beat = true; return; }
-    const a = aimAt(p.x, p.y); f.aim = a; f.slid = false; f.n0 = a === ALL ? Math.round(SECS.reduce((q, c) => q + c.n, 0) / SECS.length) : a ? a.n : 0; return; }
+    const a = aimAt(p.x, p.y); f.aim = a; f.slid = false; if (a && a !== ALL) f.holdT = setTimeout(() => { if (!f.slid && fingers.has(e.pointerId)) { f.solo = true; soloOn(a); } }, 430); f.n0 = a === ALL ? Math.round(SECS.reduce((q, c) => q + c.n, 0) / SECS.length) : a ? a.n : 0; return; }
   tips.delete('p' + e.pointerId); touchDraft();
 });
 canvas.addEventListener('pointermove', e => {
@@ -1473,8 +1498,8 @@ function lift(e) {
   if (!fingers.has(e.pointerId)) return;
   if (mode === 'theremin') { fingers.delete(e.pointerId); thFingers(); return; }
   if (mode === 'conduct') {
-    const f = fingers.get(e.pointerId); fingers.delete(e.pointerId);
-    if (!f.slid && f.aim && f.aim !== ALL) { const nw = performance.now(); if (nw - (f.aim.tapAt || 0) < 380) { const c = f.aim, str = !!SKEY[c.id] && c.id !== 'horns'; if (!str) c.pizz = !c.pizz; else if (c.trem) c.trem = false; else if (c.pizz) { c.pizz = false; c.trem = true; } else c.pizz = true; c.tapAt = 0;   // strings go round: bowed, plucked, trembling, bowed
+    const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); clearTimeout(f.holdT); if (f.solo) { soloOff(); return; }
+    if (!f.slid && f.aim && f.aim !== ALL) { const nw = performance.now(); if (nw - (f.aim.tapAt || 0) < 380) { const c = f.aim, str = STR.includes(c.id); if (!str) c.pizz = !c.pizz; else if (c.trem) c.trem = false; else if (c.pizz) { c.pizz = false; c.trem = true; } else c.pizz = true; c.tapAt = 0;   // strings go round: bowed, plucked, trembling, bowed
       if (!pizzKnown) { pizzKnown = true; try { localStorage.setItem('alajam.maestro.pizz', '1'); } catch (e) {} } } else f.aim.tapAt = nw; }   // two quick taps on a string section: plucked, or bowed again
     if (f.beat) return;
     if (f.tempo) return;
@@ -1803,8 +1828,10 @@ try { hot && hot.snapshot && hot.snapshot(() => ({ strings: strings.map(s => [s.
 function boot(d) { try { ((d && d.strings) || []).slice(0, MAXS).forEach(a => strings.push(mk(a[0], a[1], a[2], a[3], a[4], 0))); } catch (e) {} }
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 
-window.airStrings = { voices: () => VOICES.size, paused: () => oPaused, keeper: () => keeper && { held: keeper.roll.held, live: keeper.roll.live }, aimName: (x, y) => { const a = aimAt(x, y); return a === ALL ? 'all' : a ? a.id : null; }, lab: () => ({ smp: smpState, tempo: oTempo, pizz: SECS.map(c => !!c.pizz), trem: SECS.map(c => !!c.trem), bars: BARS }), hands, openJar, jarBox, secPos, SECS, renderPluck, freqOf, noteFor, strings, snap, state: () => ({ mode, started, camOn, chip, readerState, fps, trackMs, thNow: thNow && { u: thNow.u, vol: thNow.vol, m: thNow.m, summit: thNow.summit, held: thNow.held }, audio: ac && ac.state, band: bandOn, step: stepN, oStep: oN, secs: SECS.map(c => c.id.slice(0, 4) + c.n).join(' '), sel: mSel === ALL ? 'all' : mSel ? mSel.id : null, lock: mLock, crashes: oCrashes, rest: !!(thNow && thNow.rest), notes: thNow ? thNow.ms.map(m => +m.toFixed(1)) : null, fingers: ['L', 'R'].map(k => hands[k] ? hands[k].fingers : null), peak: (() => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return +m.toFixed(3); })(), plum: theme.plum, seeMe, draft: !!draft, hands: ['L', 'R'].map(k => hands[k] && performance.now() - hands[k].seen < 300 ? (hands[k].pinch ? 'pinch' : 'open') : null) }) };
-begin(); setMode('conduct', true);         // (Henry, Dec 30: "we'll move the Maestro to the first mode… harp and theremin will be kind of satellite modes") the first touch starts the orchestra
+window.airStrings = { voices: () => VOICES.size, paused: () => oPaused, keeper: () => keeper && { held: keeper.roll.held, live: keeper.roll.live }, aimName: (x, y) => { const a = aimAt(x, y); return a === ALL ? 'all' : a ? a.id : null; }, lab: () => ({ smp: smpState, tempo: oTempoAim, pizz: SECS.map(c => !!c.pizz), trem: SECS.map(c => !!c.trem), bars: BARS }), hands, openJar, jarBox, secPos, SECS, renderPluck, freqOf, noteFor, strings, snap, state: () => ({ mode, started, camOn, chip, readerState, fps, trackMs, thNow: thNow && { u: thNow.u, vol: thNow.vol, m: thNow.m, summit: thNow.summit, held: thNow.held }, audio: ac && ac.state, band: bandOn, step: stepN, oStep: oN, secs: SECS.map(c => c.id.slice(0, 4) + c.n).join(' '), sel: mSel === ALL ? 'all' : mSel ? mSel.id : null, lock: mLock, crashes: oCrashes, rest: !!(thNow && thNow.rest), notes: thNow ? thNow.ms.map(m => +m.toFixed(1)) : null, fingers: ['L', 'R'].map(k => hands[k] ? hands[k].fingers : null), peak: (() => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return +m.toFixed(3); })(), plum: theme.plum, seeMe, draft: !!draft, hands: ['L', 'R'].map(k => hands[k] && performance.now() - hands[k].seen < 300 ? (hands[k].pinch ? 'pinch' : 'open') : null) }) };
+const THERA = /harp/.test(location.hash), THERA_LID = "<svg class=\"lidsvg\" viewBox=\"0 0 159 87\" width=\"137\" height=\"75\" aria-hidden=\"true\" overflow=\"visible\"><defs><clipPath id=\"ld1c\"><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\"/></clipPath><filter id=\"ld1w\" x=\"-8%\" y=\"-40%\" width=\"116%\" height=\"180%\"><feTurbulence type=\"fractalNoise\" baseFrequency=\".08\" numOctaves=\"2\" seed=\"7\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"1.6\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><g class=\"lidmore\"></g><g class=\"lidshadow\"><path d=\"M143.8 84.7 Q141.7 88.1 140.2 91.2 Q135 94 129.8 96.5 Q121.7 99.1 114 101.4 Q103.8 102.2 94.2 103.5 Q83.8 103.3 72.8 103.3 Q63.2 102.2 53.2 101.2 Q44.8 99 37.1 96.5 Q32 93.7 26.9 91 Q25.1 87.8 23.7 84.7 Q25.2 81.6 27.1 77.6 Q32.3 75.4 37.4 72.5 Q45.2 70.6 53.1 68.3 Q63.5 67.1 73.2 65.3 Q83.3 65.6 93.9 65.4 Q103.9 66.6 113.3 68.3 Q121.9 69.9 130 71.9 Q134.8 74.9 140.1 77.8 Q141.7 81.5 143.6 84.7Z\" fill=\"#12001A\" opacity=\".26\"/><path d=\"M139.7 85.6 Q137.6 88.8 135.6 91.6 Q129.8 94.2 123.2 96.3 Q114.4 97.9 105.9 99.4 Q95.1 99.9 84.4 101 Q73.5 100 63.2 99.8 Q54.6 98.3 45.5 96.5 Q39.5 93.7 33.4 91.3 Q31.3 88.6 29.3 85.7 Q31.8 83.1 33.6 80.1 Q39.4 77.9 45.2 75.1 Q54.2 73.5 63 72 Q73.7 71.4 84.5 70.7 Q95.2 71 105.3 71.5 Q114.4 73.2 123.9 75.4 Q130.1 77.4 136 79.7 Q137.6 82.4 139.9 85.7Z\" fill=\"#12001A\" opacity=\".14\"/><path d=\"M85.6 97.5 l5.1 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M96.1 97.5 l5.1 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M106.5 97.5 l6 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M117 97.5 l5.9 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M127.4 97.5 l5.4 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/></g><path d=\"M25.9 53.6 Q80 54.2 132.9 53.7 Q132.3 64.2 131.1 73.9 Q105.7 78.9 79.7 84.9 Q53.3 79.2 28.1 74.2Z\" fill=\"#D2412F\" stroke=\"#2A1A22\" stroke-width=\"2\"/><g class=\"lidbody\"><g class=\"lidband\"><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\" fill=\"#F49AC2\"/><g clip-path=\"url(#ld1c)\"><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\" fill=\"#2A1A22\" opacity=\".16\"/><path d=\"M117 81.6 l-5.9 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M121 81.6 l-5.7 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M125 81.6 l-5.4 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M129 81.6 l-5 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M133 81.6 l-5.5 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M137 81.6 l-5.1 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M24 44.7 Q24.1 55.2 24 65.5\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.45\"/><path d=\"M101 59 Q128.7 77 141 41.8 L143 81.6 L97.9 82.6Z\" fill=\"#2A1A22\" opacity=\".12\"/><g class=\"lidridges\"></g></g><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"2.3\" stroke-linejoin=\"round\"/></g><g class=\"lidtop\"><path d=\"M140.9 41.8 Q139.5 46 137.7 50 Q133.4 53.5 129.3 57 Q122.3 59.7 115.6 62.8 Q107.1 64.5 98.4 66.7 Q88.9 67.3 79.2 67.6 Q70.1 66.9 60.5 66.4 Q52.2 64.5 43.5 62.7 Q36.6 59.6 30 57 Q25.6 53.2 21 49.7 Q19.5 46 17.8 41.8 Q19.6 37.8 21.3 33.7 Q25.7 30.3 29.9 26.7 Q36.7 24 43.2 21 Q51.9 19.2 60.8 17.4 Q70 16.8 79.5 16.3 Q88.7 16.5 98.4 17.3 Q107 19.2 115.8 20.9 Q122.6 24 129.6 26.7 Q133.9 30.1 138 33.9 Q139.5 37.9 140.9 41.7Z\" fill=\"#F49AC2\"/><clipPath id=\"ld1t\"><path d=\"M140.9 41.8 Q139.5 46 137.7 50 Q133.4 53.5 129.3 57 Q122.3 59.7 115.6 62.8 Q107.1 64.5 98.4 66.7 Q88.9 67.3 79.2 67.6 Q70.1 66.9 60.5 66.4 Q52.2 64.5 43.5 62.7 Q36.6 59.6 30 57 Q25.6 53.2 21 49.7 Q19.5 46 17.8 41.8 Q19.6 37.8 21.3 33.7 Q25.7 30.3 29.9 26.7 Q36.7 24 43.2 21 Q51.9 19.2 60.8 17.4 Q70 16.8 79.5 16.3 Q88.7 16.5 98.4 17.3 Q107 19.2 115.8 20.9 Q122.6 24 129.6 26.7 Q133.9 30.1 138 33.9 Q139.5 37.9 140.9 41.7Z\"/></clipPath><g clip-path=\"url(#ld1t)\"><path d=\"M117.6 69.6 l-7.3 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M121.6 69.6 l-7.6 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M125.6 69.6 l-7.7 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M129.6 69.6 l-7.6 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M133.6 69.6 l-7.2 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M30.1 35.3 Q41.4 28.6 51.9 21.6 Q63.8 19.8 76.5 17.7\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.5\"/></g><path d=\"M140.9 41.8 Q139.5 46 137.7 50 Q133.4 53.5 129.3 57 Q122.3 59.7 115.6 62.8 Q107.1 64.5 98.4 66.7 Q88.9 67.3 79.2 67.6 Q70.1 66.9 60.5 66.4 Q52.2 64.5 43.5 62.7 Q36.6 59.6 30 57 Q25.6 53.2 21 49.7 Q19.5 46 17.8 41.8 Q19.6 37.8 21.3 33.7 Q25.7 30.3 29.9 26.7 Q36.7 24 43.2 21 Q51.9 19.2 60.8 17.4 Q70 16.8 79.5 16.3 Q88.7 16.5 98.4 17.3 Q107 19.2 115.8 20.9 Q122.6 24 129.6 26.7 Q133.9 30.1 138 33.9 Q139.5 37.9 140.9 41.7Z\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"2.3\" stroke-linejoin=\"round\"/><path d=\"M139.2 42.3 Q137.1 46.9 134.5 51.3 Q128.2 55.4 121.9 59.1 Q112.4 62 102.8 64.8 Q91.8 65.8 80.5 66.6 Q68.8 65.4 57.4 64.7 Q47.7 61.7 38.1 59 Q31.4 55.5 25.1 51.3 Q23 46.7 21 41.9 Q23.5 37.5 25.6 33 Q32.2 29.5 38.5 25.6 Q48 22.3 57.3 19.6 Q68.8 18.7 80.3 18.3 Q91.7 19.2 102.6 19.7 Q112.7 22.1 122.1 25.1 Q128.7 28.8 134.8 32.8 Q136.9 37.6 139.1 42.2Z\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"0.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.4\"/><path d=\"M19.6 40.2 Q21 37.7 21.9 34.8 Q24.3 32.4 27 29.9 Q30.8 27.5 34.5 25.5 Q39.5 23.7 44.4 21.8 Q50.1 20.6 55.6 19.2 Q62 18.2 68.2 17.6 Q74.7 17.5 81.5 17.1 Q87.8 17.7 94.5 17.9\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.62\"/><path d=\"M137.8 48.1 Q135.5 50.3 133.8 52.5 Q130.9 54.3 128.1 56.5 Q124.2 58.4 120.7 59.9 Q116.1 61.3 111.8 62.7 Q106.8 63.9 101.6 65 Q96.2 65.6 90.6 66.1 Q85.4 66.3 79.5 66.7 Q73.9 66.4 68.3 66.3\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.3\"/></g><path d=\"M19.6 50 Q21.9 52.3 24.2 55 Q27.5 57.1 30.8 59.5 Q35.2 61.6 39.5 63.4 Q44.5 64.8 49.8 66.3 Q55.3 67.2 61.3 68.5 Q67.6 69.2 73.6 69.6 Q79.8 69.5 86.2 69.5 Q92.6 68.8 98.5 68.2 Q104.2 67.2 110.1 66.1 Q115.4 64.5 120.4 63.1\" fill=\"none\" stroke=\"#FFF4E4\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.78\"/><path d=\"M24.3 53.8 Q27.8 56.1 31.2 58.5 Q36.1 60.6 40.6 62.5 Q46.3 64 51.7 65.6 Q58 66.6 64.3 67.6\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.9\"/><g class=\"lidlabel\"><path d=\"M133.9 41.7 Q131.6 46.7 129.7 50.9 Q124.2 54 118.3 57.9 Q109.5 60 100.4 62.5 Q89.6 63.9 79.4 65.3 Q69.1 64.2 58.6 63.4 Q49 60.4 40.4 57.6 Q34.3 53.8 28.7 50.8 Q27.2 46.2 24.6 41.9 Q26.9 37.7 29.5 33.4 Q35.5 29.5 41 25.1 Q49.8 23.3 58.7 21.2 Q69.5 19.8 79.9 18.7 Q90.3 19 100.6 20.1 Q109.7 22.7 118.6 25.3 Q124 29.1 129.8 32.8 Q131.5 37.5 134.2 41.9Z\" transform=\"translate(.8 1.2)\" fill=\"#2A1A22\" opacity=\".22\"/><path d=\"M133.9 41.7 Q131.6 46.7 129.7 50.9 Q124.2 54 118.3 57.9 Q109.5 60 100.4 62.5 Q89.6 63.9 79.4 65.3 Q69.1 64.2 58.6 63.4 Q49 60.4 40.4 57.6 Q34.3 53.8 28.7 50.8 Q27.2 46.2 24.6 41.9 Q26.9 37.7 29.5 33.4 Q35.5 29.5 41 25.1 Q49.8 23.3 58.7 21.2 Q69.5 19.8 79.9 18.7 Q90.3 19 100.6 20.1 Q109.7 22.7 118.6 25.3 Q124 29.1 129.8 32.8 Q131.5 37.5 134.2 41.9Z\" fill=\"#CFA673\" stroke=\"#2A1A22\" stroke-width=\"1.6\"/><clipPath id=\"ld1l\"><path d=\"M133.9 41.7 Q131.6 46.7 129.7 50.9 Q124.2 54 118.3 57.9 Q109.5 60 100.4 62.5 Q89.6 63.9 79.4 65.3 Q69.1 64.2 58.6 63.4 Q49 60.4 40.4 57.6 Q34.3 53.8 28.7 50.8 Q27.2 46.2 24.6 41.9 Q26.9 37.7 29.5 33.4 Q35.5 29.5 41 25.1 Q49.8 23.3 58.7 21.2 Q69.5 19.8 79.9 18.7 Q90.3 19 100.6 20.1 Q109.7 22.7 118.6 25.3 Q124 29.1 129.8 32.8 Q131.5 37.5 134.2 41.9Z\"/></clipPath><g clip-path=\"url(#ld1l)\"><g class=\"lidlabin\"><path d=\"M130 42 Q128.1 45.4 126.1 49.2 Q121 52.8 115.5 56.1 Q106.9 58.3 98.6 60.3 Q89.2 61.1 79.3 61.6 Q69.6 61 60.1 60.1 Q51.9 57.4 43.8 55.4 Q38.7 52.2 33 49 Q31 45.3 28.8 42 Q31 38.1 33.1 34.2 Q38.6 30.5 43.9 27.5 Q51.8 25.3 59.7 23.3 Q69.3 22.1 79.3 21.6 Q89.2 22.3 99.3 23.6 Q106.8 25.5 114.8 27.8 Q120.4 31.1 126.3 34.2 Q128.3 37.9 130 41.7Z\" fill=\"none\" stroke=\"#3A2414\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.35\"/><text x=\"79.5\" y=\"47.8\" font-family=\"Caveat,'Comic Sans MS',cursive\" font-weight=\"700\" font-size=\"19\" fill=\"#3A2414\" filter=\"url(#ld1w)\" text-anchor=\"middle\" rotate=\"2.9 -2.1 2.3 0.5 -2.7 1.6 -2.8 -2.9 1.7\">Theraharp</text></g></g></g></g><g class=\"lidarrow lidarrow-r\"><path d=\"M122.2 20.9 Q125.9 22.7 129.6 24.4 Q132.9 26.2 136 28 Q138.6 30.1 140.9 32.4 Q142.8 34.5 144.6 36.9 Q146 39.2 147.2 41.2 Q147.3 43.8 147.8 46.3 Q147.6 48.4 147.6 50.7 Q146.7 52.9 146 54.9 Q144.4 57 143.1 59.2 Q140.9 61.3 138.8 63.3 Q136 65.1 133.3 66.8 Q129.9 68.5 126.5 70.1 Q128 72.8 129.3 75.4 Q132.6 73.5 136.3 71.5 Q139 69.3 142 67.1 Q144.4 64.4 146.5 62 Q148 59.3 149.6 56.7 Q150.3 54 151 51.2 Q151 48.6 150.8 46 Q150.3 43.2 149.6 40.4 Q148 38.1 146.3 35.7 Q144.3 33.3 142.2 31 Q139.5 28.8 136.8 26.9 Q133.6 25 130.1 23.3 Q126.3 21.8 122.6 20.1Z\" fill=\"#EE6FA8\"/><path d=\"M124.4 74.9 Q125.5 69.8 128.1 65.9 L128.9 72.2 L133.4 75.7 Q129.1 76.2 124.4 74.9Z\" fill=\"#EE6FA8\" stroke=\"#8E2A5C\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><g opacity=\".7\"><path d=\"M136 28 Q140.5 32.7 142.8 34.8 Q145 36.8 145.9 38.8 Q146.7 40.8 147.6 43.7 Q148.4 46.5 148.1 48.9 Q147.8 51.3 147.1 53.3 Q146.4 55.3 145.1 57.4 Q143.7 59.6 141.1 61.4 Q138.5 63.2 135.9 65 Q133.4 66.9 129.8 68.6 L126.1 70.3\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M135.3 29 Q141.1 32 142.9 34.7 Q144.8 37.4 146.1 39.7 Q147.4 42 147.5 44.4 Q147.5 46.8 148 49 Q148.5 51.3 147.1 53.2 Q145.7 55.2 144.4 57.6 Q143.2 60.1 140.8 61.7 Q138.3 63.2 135.7 65 Q133.1 66.7 130.2 68.1 L127.2 69.5\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.4\" opacity=\".5\" stroke-linecap=\"round\"/></g><path d=\"M122.2 20.9 Q125.9 22.7 129.6 24.4 Q132.9 26.2 136 28 Q138.6 30.1 140.9 32.4 Q142.8 34.5 144.6 36.9 Q146 39.2 147.2 41.2 Q147.3 43.8 147.8 46.3 Q147.6 48.4 147.6 50.7 Q146.7 52.9 146 54.9 Q144.4 57 143.1 59.2 Q140.9 61.3 138.8 63.3 Q136 65.1 133.3 66.8 Q129.9 68.5 126.5 70.1 Q128 72.8 129.3 75.4 Q132.6 73.5 136.3 71.5 Q139 69.3 142 67.1 Q144.4 64.4 146.5 62 Q148 59.3 149.6 56.7 Q150.3 54 151 51.2 Q151 48.6 150.8 46 Q150.3 43.2 149.6 40.4 Q148 38.1 146.3 35.7 Q144.3 33.3 142.2 31 Q139.5 28.8 136.8 26.9 Q133.6 25 130.1 23.3 Q126.3 21.8 122.6 20.1Z\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\".6\" opacity=\".55\"/></g><g class=\"lidarrow lidarrow-l\"><path d=\"M36.8 74.8 Q33.2 73.2 29.4 71.7 Q26.1 69.3 23 67.3 Q20.5 65.3 18.2 63.3 Q16.3 61.1 14.2 58.7 Q13.1 56.5 11.9 54.2 Q11.5 51.7 11.3 49.3 Q11.3 47.1 11.5 44.8 Q12.2 42.8 12.9 40.7 Q14.5 38.5 16.1 36.3 Q18.1 34.3 20.2 32.5 Q23 30.6 25.6 28.6 Q29 27.3 32.3 25.7 Q31 22.8 29.5 20.2 Q26.1 22.2 22.7 23.9 Q19.8 26.3 16.9 28.7 Q14.9 31 12.7 33.5 Q11.1 36.4 9.3 39 Q8.6 41.6 8 44.3 Q8.1 47.1 8.4 49.7 Q8.8 52.4 9.5 55 Q10.8 57.5 12.5 59.9 Q14.7 62.4 16.9 64.7 Q19.4 66.5 22 68.4 Q25.4 70.6 28.8 72.7 Q32.6 74 36.3 75.7Z\" fill=\"#EE6FA8\"/><path d=\"M34.3 20.9 Q33.2 25.9 30.7 29.9 L29.9 23.6 L25.3 20.1 Q29.6 19.6 34.3 20.9Z\" fill=\"#EE6FA8\" stroke=\"#8E2A5C\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><g opacity=\".7\"><path d=\"M22.5 66.9 Q18.5 63.9 16.6 61.1 Q14.6 58.3 13.4 56.3 Q12.1 54.2 11.6 51.6 Q11.1 48.9 11.3 46.7 Q11.5 44.6 12.3 42.7 Q13.1 40.8 14.3 38.5 Q15.5 36.3 17.8 34.2 Q20 32.1 22.6 30.4 Q25.1 28.6 28.5 27.3 L31.8 25.9\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M22.7 67.2 Q17.2 63.3 15.3 61.1 Q13.4 58.9 13 56.4 Q12.6 53.9 11.9 51.4 Q11.1 48.9 11.1 46.6 Q11.2 44.3 12.2 42.1 Q13.3 40 14.6 37.7 Q16 35.3 17.8 33.5 Q19.5 31.7 22.9 29.7 Q26.3 27.6 29.4 26.9 L32.5 26.2\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.4\" opacity=\".5\" stroke-linecap=\"round\"/></g><path d=\"M36.8 74.8 Q33.2 73.2 29.4 71.7 Q26.1 69.3 23 67.3 Q20.5 65.3 18.2 63.3 Q16.3 61.1 14.2 58.7 Q13.1 56.5 11.9 54.2 Q11.5 51.7 11.3 49.3 Q11.3 47.1 11.5 44.8 Q12.2 42.8 12.9 40.7 Q14.5 38.5 16.1 36.3 Q18.1 34.3 20.2 32.5 Q23 30.6 25.6 28.6 Q29 27.3 32.3 25.7 Q31 22.8 29.5 20.2 Q26.1 22.2 22.7 23.9 Q19.8 26.3 16.9 28.7 Q14.9 31 12.7 33.5 Q11.1 36.4 9.3 39 Q8.6 41.6 8 44.3 Q8.1 47.1 8.4 49.7 Q8.8 52.4 9.5 55 Q10.8 57.5 12.5 59.9 Q14.7 62.4 16.9 64.7 Q19.4 66.5 22 68.4 Q25.4 70.6 28.8 72.7 Q32.6 74 36.3 75.7Z\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\".6\" opacity=\".55\"/></g></svg>";
+begin(); if (THERA) { $('home').innerHTML = THERA_LID; $('mC').hidden = true; setMode('strings'); } else { $('mC').hidden = $('mS').hidden = $('mT').hidden = true; document.querySelector('#drawer .rule').hidden = true; setMode('conduct', true); }   // (16:51: "the harp and the theremin. Let's just call it Theraharp") two jars, one page: Maestro's opens the orchestra, Theraharp the two instruments
+//         // (Henry, Dec 30: "we'll move the Maestro to the first mode… harp and theremin will be kind of satellite modes") the first touch starts the orchestra
 // (the hand reader is 22 MB: it is fetched only when someone presses the camera button, never for touch players)
 </script>
 </body>
