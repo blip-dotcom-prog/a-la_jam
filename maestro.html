@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta property="og:title" content="Maestro à la jam">
 <meta property="og:image" content="https://blip-dotcom-prog.github.io/a-la_jam/maestro-card.jpg?v=2">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -21,8 +21,8 @@ html,body{height:100%;margin:0}
 body{background:var(--paper);color:var(--ink);font-family:var(--hand);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--left);outline-offset:3px}
-body,body.plum{background:#3B1D47}
-body.plum #stage{background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,111,168,.14),transparent 55%,rgba(10,0,20,.45) 100%)}
+body,body.plum{background:#4B2759}
+body.plum #stage{background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,111,168,.2),transparent 55%,rgba(10,0,20,.24) 100%)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -449,7 +449,7 @@ function pit() {                            // sized to the screen: a phone held
   if (!camOn && W < H) {                     // an upright phone (Henry, Dec 30: "the orchestra looks really narrow and jammed in there"): rows of seats across the whole width, bowed a little round the podium
     const top = 84, bow = 50, cy = H - 196; return { cx: W / 2, cy, RX: W * 0.485, RY: cy - top - bow, bow, k0: 0.66, rows: true, ring: [[0.34, 0.65], [0.69, 1]], pod: 0.28 };   // (11:42: "let's just make it a curve. As if… there's like a few seats in the front and more in the back")
   }
-  if (!camOn) { /* (Henry, Dec 30, 18:01: "The horizontal view gets a little bit small and convoluted on the phone") a phone on its side has little height: the half circle is wider and lower, to fill it */ const top = 62, room = H - top - 70, RX = Math.min(W * 0.4, room / 0.5), RY = clamp(room, RX * 0.5, RX * 1.75); return { cx: W / 2, cy: top + RY + Math.max(0, room - RY) * 0.4, RX, RY }; }
+  if (!camOn) { /* (Henry, Dec 30, 18:01: "The horizontal view gets a little bit small and convoluted on the phone") a phone on its side has little height: the half circle is wider and lower, to fill it */ const top = 62, room = H - top - 92, RX = Math.min(W * 0.4, room / 0.5), RY = clamp(room, RX * 0.5, RX * 1.75); return { cx: W / 2, cy: top + RY + Math.max(0, room - RY) * 0.4, RX, RY }; }
   const tall = W < H ? 1.2 : 0.72, RX = Math.min(W * 0.47, (H - 196) / tall), RY = RX * tall;
   return { cx: W / 2, cy: Math.min(Math.max(100 + RY, H * 0.5), H - 96), RX, RY };
 }
@@ -1021,7 +1021,7 @@ function podMarks(g, line, at) {             // the podium is a drawn joystick: 
 /* Along the bottom, out of the way of the fingers that conduct: the beat (tap it to stop and start), and the tempo, on a slider of its own. */
 const TLO = 0.87, TSPAN = 1.15 / 0.87;                                           // (Henry, Dec 30: "you only really need to jog it sort of 5 to 10 to like 15 maybe beats per minute. Otherwise you're going to derail the orchestra")
 const beatBox = () => { if (W < H && !camOn) { const g = pit(); return { x: 44, y: g.cy - g.RY * g.pod * 0.5, r: 20 }; } return W < H ? { x: 58, y: H - 112, r: 23 } : { x: 56, y: H - 50, r: 23 }; };   // upright, the beat sits beside the podium, so the tempo has the whole width          // upright, both sit well above the phone's bottom edge
-const tempoGeo = () => W < H ? (camOn ? { x0: 128, x1: W - 34, y: H - 112 } : { x0: 40, x1: W - 40, y: H - 122 }) : { x0: W / 2 - 220, x1: W / 2 + 220, y: H - 36 };
+const tempoGeo = () => W < H ? (camOn ? { x0: 128, x1: W - 34, y: H - 112 } : { x0: 40, x1: W - 40, y: H - 122 }) : { x0: W / 2 - 220, x1: W / 2 + 220, y: H - 60 };   /* (19:09: "make sure we're not crowding the lower line at the center of the screen horizontally": the iPhone's own bar lives there) the tempo and its words sit higher */
 const tempoPos = () => Math.log(oTempoAim / TLO) / Math.log(TSPAN);
 function tempoAt(x) { const t = tempoGeo(); oTempoAim = TLO * Math.pow(TSPAN, clamp((x - t.x0) / (t.x1 - t.x0), 0, 1)); if (Math.abs(oTempoAim - 1) < 0.012) oTempoAim = 1; podShow = { tempo: true, at: performance.now() }; }
 function tempoDraw(at) {
@@ -1148,7 +1148,7 @@ function orchDraw(now, coarse) {
     while (c.q.length && c.q[0] <= at) { c.q.shift(); c.pulse = now; }
     const p = secPos(c), k = c.n ? Math.exp(-(now - c.pulse) / 170) : 0, lit = all || sel === c, [fill, deep] = FAMILY[c.id], span = g.RX * 0.42;
     if (lit) { ctx.save(); wedge(g, c, 0.05); ctx.clip(); scribble(p.x, p.y, span, '#F49AC2', 0.75, 5, c.seed + 20); ctx.restore(); }   // lit: a scribbled pink halo, not a glow
-    wedge(g, c); ctx.fillStyle = theme.plum ? '#55295F' : 'rgba(39,34,29,0.07)'; ctx.fill();                                              // empty seats
+    wedge(g, c); ctx.fillStyle = theme.plum ? '#683874' : 'rgba(39,34,29,0.07)'; ctx.fill();   /* (19:09: "maybe we should make the screen a little bit brighter. It's a little bit darker than a lot of our screens in the app") */                                              // empty seats
     if (c.n) { ctx.save(); wedge(g, c, 0, 0, c.n / 5); ctx.clip(); ctx.fillStyle = fill; ctx.globalAlpha = 0.86 + 0.14 * k; ctx.fillRect(p.x - span * 2, p.y - span * 2, span * 4, span * 4); scribble(p.x, p.y, span, deep, 0.5 + 0.3 * k, 6.5, c.seed); ctx.restore(); }   // filled rows = how much they are giving
     if (leadNow.includes(c.id) && !camOn) { ctx.save(); wedge(g, c); ctx.clip(); ctx.globalAlpha = 0.3 + 0.14 * Math.sin(now / 420); ctx.fillStyle = FAMILY[c.id][0] === '#F49AC2' ? '#9C7BE6' : '#F49AC2'; ctx.fillRect(p.x - span * 2, p.y - span * 2, span * 4, span * 4); ctx.restore(); }   // (16:51: "each section lighting up when it has the tunes… a little bit of pink or purple shading… whatever the opposite is")
     const [ring, a0, a1] = pitOf(g, c), [ri, ro] = ringOf(g)[ring];
@@ -1158,18 +1158,20 @@ function orchDraw(now, coarse) {
     ctx.globalAlpha = 1; ctx.lineWidth = lit ? 3.6 : 2.3; ctx.lineJoin = 'round'; wedge(g, c); ctx.stroke();
     label(((PIECES[piece].names || {})[c.id] || c.id) + (plucked(c) ? ' pizz.' : c.trem ? ' trem.' : !c.pizz ? '' : c.id === 'horns' ? ' muted' : c.id === 'woodwinds' ? ' short' : c.id === 'timpani' ? ' rolls' : ''), p.x, p.y, Math.round(clamp(p.r * 0.48, 13, 27)), theme.ink, c.n ? 1 : 0.65);
   }
-  const pod = () => { const A0 = g.rows ? 150 : 180, A1 = g.rows ? 30 : 0; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / 12, podOf(g) * (1 + wob(77, i) * 0.02)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineTo(...pitPt(g, A1, 0)); ctx.lineTo(...pitPt(g, A0, 0)); ctx.closePath(); };   // the podium
+  const pod = () => { const A0 = g.rows ? 150 : 180, A1 = g.rows ? 30 : 0; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / 12, podOf(g) * (1 + wob(77, i) * 0.055)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineTo(...pitPt(g, A1, 0)); ctx.lineTo(...pitPt(g, A0, 0)); ctx.closePath(); };   // the podium
   if (all) { ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.RX * 0.33, Math.PI, 2 * Math.PI); ctx.clip(); scribble(g.cx, g.cy - g.RY * 0.1, g.RX * 0.3, '#F49AC2', 0.75, 5, 61); ctx.restore(); }
   // (18:01: "let's not have the pink for the conductors platform. Let's have the conductors platform just be like a dark purple") dark purple, hatched in pencil, inked twice
   pod(); ctx.save(); ctx.clip(); ctx.fillStyle = '#4A2170'; ctx.fillRect(g.cx - g.RX, g.cy - g.RY, g.RX * 2, g.RY + 8);
-  { const q = clamp(Math.min(g.RX, g.RY) * 0.05, 8, 14), x0 = g.cx - g.RX * 0.5, x1 = g.cx + g.RX * 0.5, y0 = g.cy - g.RY * 0.6, hh = g.RY * 0.6 + 8; ctx.strokeStyle = '#7A4FB0'; ctx.lineWidth = 1.3; ctx.globalAlpha = 0.5; ctx.lineCap = 'round';
-    for (let x = x0, i = 0; x < x1; x += q, i++) { ctx.beginPath(); ctx.moveTo(x + wob(31, i) * 1.5, y0 + hh); ctx.lineTo(x + hh * 0.45 + wob(37, i) * 1.5, y0); ctx.stroke(); } }
+  // (19:09: "for the conductor's podium, I think we should give it some more of our hand-drawn flair and irregularity") a wobblier edge, two passes of pencil shading that do not agree, and a few worn boards
+  { const py = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, sp = Math.max(g.RX, g.RY) * 0.5; scribble(g.cx - sp * 0.1, py, sp, '#8A5FC4', 0.5, 7, 31); scribble(g.cx + sp * 0.15, py + 4, sp * 0.8, '#2C1148', 0.4, 12, 37);
+    ctx.strokeStyle = '#B79BE8'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.4;
+    for (let k = 0; k < 4; k++) { const y = py - sp * 0.3 + k * sp * 0.2 + wob(53, k) * 5, x0 = g.cx - sp * (0.5 + wob(54, k) * 0.2), x1 = g.cx + sp * (0.45 + wob(55, k) * 0.25); ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo(g.cx + wob(56, k) * 30, y + 5 + wob(57, k) * 5, x1, y + wob(58, k) * 4); ctx.stroke(); } }
   ctx.restore(); ctx.globalAlpha = 1; pod(); ctx.strokeStyle = '#1A0820'; ctx.lineWidth = all ? 4 : 3.2; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.save(); ctx.translate(1.6, 1.4); pod(); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; podMarks(g, line, at); tempoDraw(at); placePlay();
   if (!camOn) {                                                                               // one quiet line: the next move you have not tried yet
     const mv = oCut ? [0, 'tap the middle: back on the one'] : oLive ? MOVES.find(m => !learned[m[0]]) : null;
-    if (mv) label(mv[1], W / 2, W < H ? H - 30 : H - 17, W < H ? 20 : 17, '#C7B3F5', 0.85 * clamp((now - hintAt) / 600, 0, 1));   /* on its side: under the tempo, between slow and fast */
+    if (mv) label(mv[1], W / 2, W < H ? H - 30 : H - 38, W < H ? 20 : 17, '#C7B3F5', 0.85 * clamp((now - hintAt) / 600, 0, 1));   /* on its side: under the tempo, between slow and fast */
   }
   {                                          // the beat, drawn the way a conductor moves: 1 down, 2 in, 3 out, 4 up. The ball travels it; move your hand with it.
     const B = beatBox(), PT = [[B.x, B.y + B.r], [B.x - B.r, B.y + B.r * 0.15], [B.x + B.r, B.y + B.r * 0.15], [B.x, B.y - B.r]];
@@ -1617,6 +1619,9 @@ function lift(e) {
   if (draft && draft.src === 'touch') { commit(draft, performance.now()); draft = null; fingers.clear(); tips.clear(); return; }
   fingers.delete(e.pointerId); tips.delete('p' + e.pointerId);
 }
+/* (Henry, Dec 30, 19:09: "when you double tap the screen, sometimes the little zoom icon comes up that's native to iPhones") the page never zooms or selects: two taps are ours */
+for (const ev of ['touchstart', 'touchend']) canvas.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+for (const ev of ['dblclick', 'gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
