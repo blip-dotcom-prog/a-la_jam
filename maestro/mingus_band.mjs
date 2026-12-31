@@ -7,7 +7,8 @@ import { BPM, SWING, PLAYERS, SECTIONS, TOTAL_BARS, plan, arcAt, whereIs, valida
 export { BPM, SWING, PLAYERS, SECTIONS, TOTAL_BARS, plan, arcAt, whereIs, validate, harmonyAt };
 
 // ---------------------------------------------------------------- the mix: change it here (the song page's figures)
-export const MIX = { bass: 1.25, piano: 0.5, sax: 1.7, perc: 0.42, room: { bass: 0.02, piano: 0.10, sax: 0.16, perc: 0.05 }, out: 0.9 };
+/* (Henry, Dec 30, 21:24: "The sax could use a little more presence, but you can kind of make up for it in volume") the sax is a step louder, with a lift around 2.4 kHz where a horn speaks, and less taken off its top */
+export const MIX = { bass: 1.25, piano: 0.5, sax: 2.05, perc: 0.42, room: { bass: 0.02, piano: 0.10, sax: 0.16, perc: 0.05 }, out: 0.9 };
 export const BEAT = 60 / BPM;
 export const AHEAD = 0.18;                                                  // a bar is read this long before its bar line; a change made later waits for the next
 const BEHIND = { bass: 0.004, piano: 0.012, sax: 0.022, perc: 0.002 };      // seconds behind the beat: the bass leads, the horn lies back
@@ -68,7 +69,7 @@ export function makeBand(ctx, dest, opt = {}) {
     bus[k] = { out: g, in: g }; seat[k] = { lead, pan };
   }
   const bhp = ctx.createBiquadFilter(); bhp.type = 'highpass'; bhp.frequency.value = 32; bhp.connect(bus.bass.out); bus.bass.in = bhp;
-  const sx = ctx.createBiquadFilter(); sx.type = 'highshelf'; sx.frequency.value = 5000; sx.gain.value = -3; sx.connect(bus.sax.out); bus.sax.in = sx;
+  const sx = ctx.createBiquadFilter(); sx.type = 'highshelf'; sx.frequency.value = 5000; sx.gain.value = -1.5; const sxp = ctx.createBiquadFilter(); sxp.type = 'peaking'; sxp.frequency.value = 2400; sxp.Q.value = 0.9; sxp.gain.value = 4; sx.connect(sxp); sxp.connect(bus.sax.out); bus.sax.in = sx;
   const php = ctx.createBiquadFilter(); php.type = 'highpass'; php.frequency.value = 90; php.connect(bus.perc.out); bus.perc.in = php;
   return { ctx, bus, seat, sum, fade, send, human: !opt.tight, voices: opt.voices || null, q: opt.q || null, taken: {}, saxEnd: null };
 }
