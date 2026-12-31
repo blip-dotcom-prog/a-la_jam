@@ -943,7 +943,7 @@ const PART5 = {
     if (n >= 4 && h >= 4 && s % 8 === 0) mallet(c, t, a - 12, 0.7);
     if (n >= 2 && s === 0 && bar % 2 === 0) timp(c, t, near(ch[0], 45), 0.4);                                           // one soft stroke marks each new chord
   } };
-const P5 = { name: 'The Gallop'   /* (Dec 31, 10:54: "I guess for now we'll call it the gallop") */, step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, violas: 2, cellos: 2, basses: 2 } };
+const P5 = { name: 'Maestro'   /* (Dec 31, 10:54: "I guess for now we'll call it the gallop"; 10:58: "Sorry, let's change the name to Maestro") */, step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, violas: 2, cellos: 2, basses: 2 } };
 /* Le Canon: ours (Henry, Dec 30, 12:23: "rewrite Pachelbel's canon, and we'll just call it Le Canon… so many people have heard it at weddings nonstop").
    The same idea, none of his notes: eight bass notes going round, in E minor this time, and four phrases written to fit over them, one waiting in each section.
    Two bars, so everything comes round every eight beats: bring a line in, take one out, like a DJ with a record. Held at 4 or 5 a section moves on to its busier phrase. */
