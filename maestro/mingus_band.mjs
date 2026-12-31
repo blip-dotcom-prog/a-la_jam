@@ -114,7 +114,9 @@ function note(B, inst, m, t, dur, vel, o = {}) {
   return t;
 }
 /* where a place in the bar falls, in seconds from the bar line: the off-beat eighth is swung, a triplet is left even. beat: the length of a beat now */
-function at(p, tri, beat) { const b = Math.floor(p / 4 + 1e-6), f = p / 4 - b; return (b + (tri ? f : f < 0.5 ? f * 2 * SWING : SWING + (f - 0.5) * 2 * (1 - SWING))) * beat; }
+/* (Henry, Dec 31: "a pocket expander and contractor… for Plum") the page's pocket slider moves the swing: loose is a deeper swing, tight is nearer to even */
+let swingNow = SWING; export function setPocket(p) { swingNow = Math.min(0.74, Math.max(0.5, SWING + p * (p > 0 ? 0.1 : 0.12))); }
+function at(p, tri, beat) { const b = Math.floor(p / 4 + 1e-6), f = p / 4 - b, S = swingNow; return (b + (tri ? f : f < 0.5 ? f * 2 * S : S + (f - 0.5) * 2 * (1 - S))) * beat; }
 
 /* one bar of the piece, into the band B, its bar line at time t0, a beat lasting `beat` seconds.
    levels and solo decide what is played (the rules are in song.mjs). Returns the plan, so the page can show who has the tune. */
