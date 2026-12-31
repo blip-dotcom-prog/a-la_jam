@@ -130,7 +130,7 @@ async function jarImage() {   // pantry.js flatJar, for Maestro's: its outline, 
   g += `<path d="${d}" fill="none" stroke="${SHELF_INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="${wob(pts, rn, 1.4)}Z" fill="none" stroke="${SHELF_INK}" stroke-width="1.1" opacity=".4"/>`;
   g += bandLid(cx, top + 2, F.lid.w, LIDCOL.maestro, rn);
   g = thin(g, LINE);
-  g += `<path d="M${cx + 9} ${Y(80)} q4 -15 13 -9 q8 6 -1 12 q-7 4 -9 -3" fill="none" stroke="${SHELF_INK}" stroke-width="4.3" stroke-linecap="round"/><path d="M${cx + 9} ${Y(80)} q4 -15 13 -9 q8 6 -1 12 q-7 4 -9 -3" fill="none" stroke="#F6E2A0" stroke-width="2.6" stroke-linecap="round"/>`;   // (one noodle, getting out: flatDetail; it keeps its own thickness, being a noodle)
+  /* (Henry, Dec 31, 15:34: "The pink lid of the jar has a yellow circle, and that should be just the pink lid there") the noodle that gets out of Maestro's jar on the shelf is left off the card */
   const vb = [-56, -110, 112, 116];
   return { img: await svgImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${vb[2] * JAR.U}" height="${vb[3] * JAR.U}">${g}</svg>`), vb };
 }
