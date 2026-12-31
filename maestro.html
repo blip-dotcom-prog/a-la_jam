@@ -983,7 +983,7 @@ function placePlay() {                     // (16:29: "it sits right below the j
   if (mode === 'conduct' && W < H && !camOn) { const g = pit(); css = 'right:' + Math.round(Math.max(6, (W - (g.cx + g.RX * 0.62)) / 2 - 28 + 4)) + 'px;top:' + Math.round(g.cy - g.RY * g.pod * 0.5 - 28) + 'px;bottom:auto;'; }
   if (b.dataset.css !== css) { b.dataset.css = css; b.style.cssText = css; }
 }
-function showPlay() { placePlay(); const b = $('playBtn'); b.hidden = !started; const on = mode === 'conduct' ? !oPaused : bandLive;   // (17:26: "the play and pause button isn't in the harp right now") in the harp and the theremin it is the band's
+function showPlay() { placePlay(); const b = $('playBtn'); b.hidden = !started; const awake = !!ac && ac.state === 'running', on = awake && (mode === 'conduct' ? oLive : bandLive);   /* (19:14: "when you open the websites for these two new jars… it looks like the play button engaged, and you can click stop, but what we want is to be able to hit play") it shows stop only while sound is really coming out */   // (17:26: "the play and pause button isn't in the harp right now") in the harp and the theremin it is the band's
   if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = on ? STOP_SVG : PLAY_SVG; b.setAttribute('aria-label', on ? 'stop' : 'play'); } }
 const START0 = { violas: 2, cellos: 2, basses: 2 };          // (16:51: "when people start out, it should start out very chill so that they can build up the sound") every piece begins with one or two sections, at their quietest
 const POD = 0.28; let oPaused = false, podShow = null;
@@ -1000,7 +1000,7 @@ function orchPause(on) {                   // a tap on the podium: everyone stop
 let podLean = [0, 0];
 const LEFTG = ['violins', 'violas', 'horns', 'woodwinds'], RIGHTG = ['cellos', 'basses', 'timpani', 'woodwinds'];
 function podMarks(g, line, at) {             // the podium is a drawn joystick: straight up or down is everyone; lean it left or right and only that side of the orchestra follows
-  const cx = g.cx, cy = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, u = clamp(Math.min(g.RX, g.RY) * podOf(g) * 0.3, 9, g.rows ? 32 : 22), ink = '#D9CCF7';
+  const cx = g.cx, cy = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, u = clamp(Math.min(g.RX, g.RY) * podOf(g) * 0.3, 9, g.rows ? 32 : 22), ink = '#3A1A0C';
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ink; ctx.fillStyle = ink;
   const arrow = (ang, len, w, a) => {
     const c = Math.cos(ang), sn = -Math.sin(ang), x0 = cx + c * u * 0.55, y0 = cy + sn * u * 0.55, x1 = cx + c * u * len, y1 = cy + sn * u * len, hx = -sn, hy = c;
@@ -1160,12 +1160,20 @@ function orchDraw(now, coarse) {
   }
   const pod = () => { const A0 = g.rows ? 150 : 180, A1 = g.rows ? 30 : 0; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / 12, podOf(g) * (1 + wob(77, i) * 0.055)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineTo(...pitPt(g, A1, 0)); ctx.lineTo(...pitPt(g, A0, 0)); ctx.closePath(); };   // the podium
   if (all) { ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.RX * 0.33, Math.PI, 2 * Math.PI); ctx.clip(); scribble(g.cx, g.cy - g.RY * 0.1, g.RX * 0.3, '#F49AC2', 0.75, 5, 61); ctx.restore(); }
-  // (18:01: "let's not have the pink for the conductors platform. Let's have the conductors platform just be like a dark purple") dark purple, hatched in pencil, inked twice
-  pod(); ctx.save(); ctx.clip(); ctx.fillStyle = '#4A2170'; ctx.fillRect(g.cx - g.RX, g.cy - g.RY, g.RX * 2, g.RY + 8);
-  // (19:09: "for the conductor's podium, I think we should give it some more of our hand-drawn flair and irregularity") a wobblier edge, two passes of pencil shading that do not agree, and a few worn boards
-  { const py = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, sp = Math.max(g.RX, g.RY) * 0.5; scribble(g.cx - sp * 0.1, py, sp, '#8A5FC4', 0.5, 7, 31); scribble(g.cx + sp * 0.15, py + 4, sp * 0.8, '#2C1148', 0.4, 12, 37);
-    ctx.strokeStyle = '#B79BE8'; ctx.lineCap = 'round'; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.4;
-    for (let k = 0; k < 4; k++) { const y = py - sp * 0.3 + k * sp * 0.2 + wob(53, k) * 5, x0 = g.cx - sp * (0.5 + wob(54, k) * 0.2), x1 = g.cx + sp * (0.45 + wob(55, k) * 0.25); ctx.beginPath(); ctx.moveTo(x0, y); ctx.quadraticCurveTo(g.cx + wob(56, k) * 30, y + 5 + wob(57, k) * 5, x1, y + wob(58, k) * 4); ctx.stroke(); } }
+  /* (Henry, Dec 30, 19:14, with a photo of a cherry podium with a cork top: "Can we do a hand-drawn podium in the style of our cartoonist? I don't think we need the front rail on it… and then we'll put our arrows around it")
+     seen from above: a lower step showing at each side, a cherry frame with its grain, a cork top with its flecks. No rail. */
+  { const py = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, about = (k, dx, dy, f) => { ctx.save(); ctx.translate(g.cx + dx, py + dy); ctx.scale(k, f || k); ctx.translate(-g.cx, -py); pod(); ctx.restore(); };
+    about(1.16, 0, (g.cy - py) * 0.3, 0.72); ctx.fillStyle = '#8A4424'; ctx.fill(); ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 2.6; ctx.lineJoin = 'round'; ctx.stroke();          // the step
+    ctx.save(); about(1.16, 0, (g.cy - py) * 0.3, 0.72); ctx.clip(); about(1.08, 0, (g.cy - py) * 0.3, 0.5); ctx.fillStyle = '#D9B26B'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.restore();      // its cork
+  }
+  pod(); ctx.save(); ctx.clip(); ctx.fillStyle = '#B5622F'; ctx.fillRect(g.cx - g.RX, g.cy - g.RY * 1.3, g.RX * 2, g.RY * 1.3 + 8);
+  { const py = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, sp = Math.max(g.RX, g.RY) * 0.5;
+    ctx.strokeStyle = '#7A3A1C'; ctx.lineCap = 'round'; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.5;                                                                              // the cherry's grain
+    for (let k = 0; k < 9; k++) { const y = py - sp * 0.42 + k * sp * 0.105 + wob(53, k) * 4; ctx.beginPath(); ctx.moveTo(g.cx - sp, y); ctx.bezierCurveTo(g.cx - sp * 0.3, y + wob(56, k) * 7, g.cx + sp * 0.3, y + wob(57, k) * 7, g.cx + sp, y + wob(58, k) * 4); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.save(); ctx.translate(g.cx, py); ctx.scale(0.84, 0.78); ctx.translate(-g.cx, -py); pod(); ctx.restore();                                           // the cork top, set into the frame
+    ctx.fillStyle = '#E3BE78'; ctx.fill(); ctx.strokeStyle = '#6B3216'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.save(); ctx.clip(); for (let k = 0; k < 70; k++) { const x = g.cx + wob(61, k) * sp * 1.9, y = py + wob(62, k) * sp * 0.9, r = 1 + Math.abs(wob(63, k)) * 3.2; ctx.fillStyle = k % 3 ? '#C9963F' : '#F1D9A4'; ctx.globalAlpha = 0.55; ctx.beginPath(); ctx.ellipse(x, y, r * 1.5, r, wob(64, k) * 3, 0, 7); ctx.fill(); }
+    scribble(g.cx + sp * 0.25, py + sp * 0.12, sp * 0.7, '#A8742C', 0.3, 9, 37); ctx.restore(); }
   ctx.restore(); ctx.globalAlpha = 1; pod(); ctx.strokeStyle = '#1A0820'; ctx.lineWidth = all ? 4 : 3.2; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.save(); ctx.translate(1.6, 1.4); pod(); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; podMarks(g, line, at); tempoDraw(at); placePlay();
@@ -1814,7 +1822,7 @@ function draw(now) {
   if (!drawnHarp) drawHands(now);
   // (Henry, Dec 30: no instruction text on screen; people work it out by touching it)
 }
-function tick() { const now = performance.now(); try { look(now); thUpdate(now); draw(now); } catch (e) { console.error(e); } requestAnimationFrame(tick); }
+function tick() { const now = performance.now(); try { look(now); thUpdate(now); draw(now); showPlay(); } catch (e) { console.error(e); } requestAnimationFrame(tick); }
 requestAnimationFrame(tick);
 
 /* ---------- start, wipe, and keeping the strings through a reload ---------- */
@@ -1893,7 +1901,7 @@ function jarScene(now) {
 }
 $('touch').addEventListener('click', () => openJar(false));
 $('wideBtn').addEventListener('click', () => setStage(!stageWide));
-$('playBtn').addEventListener('click', () => { const fresh = !ac; startAudio(); if (mode !== 'conduct') { if (fresh) { bandOn = true; return; } if (bandLive) { bandOn = false; bandPlay(false); } else setBand(true); return; }   /* stopping here keeps the band's name on its button, so play brings the same one back */ if (!orch) { orchStart(); return; } orchPause(!oPaused); });
+$('playBtn').addEventListener('click', () => { const fresh = !ac, asleep = !ac || ac.state !== 'running'; startAudio(); if (asleep && !fresh && (mode === 'conduct' ? oLive : bandLive)) { showPlay(); return; }   /* it was only waiting for a touch: this press is the play */ if (mode !== 'conduct') { if (fresh) { bandOn = true; return; } if (bandLive) { bandOn = false; bandPlay(false); } else setBand(true); return; }   /* stopping here keeps the band's name on its button, so play brings the same one back */ if (!orch) { orchStart(); return; } orchPause(!oPaused); });
 $('menuBtn').addEventListener('click', () => openDrawer($('drawer').hidden));
 function stepPick(d) {                     // the arrows: the next piece in Maestro, the next band in the other rooms
   startAudio();
