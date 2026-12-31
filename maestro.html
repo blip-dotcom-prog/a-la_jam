@@ -103,7 +103,10 @@ body.live #modes{left:128px;top:18px}
 #pick{position:absolute;left:50%;transform:translateX(-50%);top:54px;display:flex;gap:6px;align-items:center;white-space:nowrap}
 @media (pointer:coarse){#pick{top:62px}}
 body #pick #band,body #pick #tune{position:static;min-width:128px;text-align:center}
-#tools [hidden],#pick [hidden],#drawer [hidden],#drawer[hidden],#canBtn[hidden],#menuBtn[hidden]{display:none}
+#tools [hidden],body.cond #pick{top:13px;left:calc(50% + 14px)}
+body.cond #pick .arw{display:none}
+body.cond #pick #tune{font-size:19px;padding:2px 10px 4px;min-width:0}
+#pick [hidden],#drawer [hidden],#drawer[hidden],#canBtn[hidden],#menuBtn[hidden]{display:none}
 body #pick #tune{background:#C7B3F5;color:#2A1233;border:2px solid #1A0820;border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;padding:2px 14px 4px;font-weight:700}
 body #pick .arw{background:#F49AC2;border:2px solid #1A0820;border-radius:12px 8px 13px 7px / 8px 13px 7px 12px;padding:3px 7px 1px;min-height:36px;line-height:0}
 body #pick .arw:active,body #menuBtn:active,body #canBtn:active{transform:translateY(1px) scale(.96)}
@@ -161,7 +164,7 @@ function world() {
   seeMe = camOn && mirror[mode]; theme = seeMe ? PAPER : PLUM;
   video.classList.toggle('on', seeMe); document.body.classList.toggle('plum', theme.plum);
   $('mirror').hidden = !started || !camOn; $('mirror').setAttribute('aria-pressed', mirror[mode]); $('camBtn').hidden = !started || mode === 'strings'; $('camBtn').setAttribute('aria-pressed', camOn); if (/^camera( control)?$/.test($('camBtn').textContent)) $('camBtn').textContent = camLabel();
-  $('menuBtn').hidden = !started; showPlay(); $('canBtn').hidden = !started; $('prevP').hidden = $('nextP').hidden = !started; $('band').hidden = !started || mode === 'conduct';   // the harp plays by touch; the theremin and Maestro can also be played in the air
+  $('menuBtn').hidden = !started; document.body.classList.toggle('cond', mode === 'conduct'); showPlay(); $('canBtn').hidden = !started; $('prevP').hidden = $('nextP').hidden = !started; $('band').hidden = !started || mode === 'conduct';   // the harp plays by touch; the theremin and Maestro can also be played in the air
   $('wideBtn').hidden = !started || mode !== 'conduct'; $('tune').hidden = !started || mode !== 'conduct'; $('tune').textContent = PIECES[piece].name;
   $('meter').hidden = !seeMe;                                                 // the tracking numbers only show with the camera picture
   $('hands2').hidden = true; $('swap').hidden = true;                           // one hand only for now; pitch is height, strength is nearness
@@ -438,9 +441,9 @@ const RING = [[0.45, 0.71], [0.75, 1]];   // room in the middle for a podium big
 const FAMILY = { violins: ['#F49AC2', '#C2407E'], violas: ['#F49AC2', '#C2407E'], cellos: ['#F49AC2', '#C2407E'], basses: ['#F49AC2', '#C2407E'], horns: ['#C7B3F5', '#6A47C4'], woodwinds: ['#C7B3F5', '#6A47C4'], timpani: ['#C7B3F5', '#6A47C4'] };
 function pit() {                            // sized to the screen: a phone held upright gets a taller half circle; a phone on its side gets a low, wide one
   if (!camOn && W < H) {                     // an upright phone (Henry, Dec 30: "the orchestra looks really narrow and jammed in there"): rows of seats across the whole width, bowed a little round the podium
-    const top = 118, bow = 50, cy = H - 168; return { cx: W / 2, cy, RX: W * 0.485, RY: cy - top - bow, bow, k0: 0.66, rows: true, ring: [[0.34, 0.65], [0.69, 1]], pod: 0.28 };   // (11:42: "let's just make it a curve. As if… there's like a few seats in the front and more in the back")
+    const top = 84, bow = 50, cy = H - 196; return { cx: W / 2, cy, RX: W * 0.485, RY: cy - top - bow, bow, k0: 0.66, rows: true, ring: [[0.34, 0.65], [0.69, 1]], pod: 0.28 };   // (11:42: "let's just make it a curve. As if… there's like a few seats in the front and more in the back")
   }
-  if (!camOn) { const top = 100, room = H - top - 74, RX = Math.min(W * 0.49, room / 0.74), RY = clamp(room, RX * 0.74, RX * 1.75); return { cx: W / 2, cy: top + RY + Math.max(0, room - RY) * 0.4, RX, RY }; }
+  if (!camOn) { const top = 72, room = H - top - 74, RX = Math.min(W * 0.49, room / 0.74), RY = clamp(room, RX * 0.74, RX * 1.75); return { cx: W / 2, cy: top + RY + Math.max(0, room - RY) * 0.4, RX, RY }; }
   const tall = W < H ? 1.2 : 0.72, RX = Math.min(W * 0.47, (H - 196) / tall), RY = RX * tall;
   return { cx: W / 2, cy: Math.min(Math.max(100 + RY, H * 0.5), H - 96), RX, RY };
 }
@@ -851,7 +854,7 @@ const GRIEG = scorePiece({ name: 'Grieg: Mountain King', bpm: 112, pizz: ['violi
 /* Beethoven, Symphony No. 7, second movement, Allegretto (1812): the 24-bar theme, from the string parts of the score. Violas, cellos and basses have it as written;
    the violins have it an octave up, as the second violins do when they come in; the horns carry the long singing line that the violas and cellos play over it.
    Two of Beethoven's bars are one of ours, so the beat pattern still counts four. The timpani part is ours: he keeps them silent here. */
-const BEET = scorePiece({ name: 'Beethoven: Seventh', bpm: 76, start: { violas: 1, cellos: 1, basses: 1 }, lead: () => ['woodwinds'], lines: {
+const BEET = scorePiece({ name: 'Beethoven 7', bpm: 76, start: { violas: 1, cellos: 1, basses: 1 }, lead: () => ['woodwinds'], lines: {
   violas: [{ notes: rpt('e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3:2 d3+f#3:2 e3+g3:4 e3+g3:4', 'd3+g3:4 c3+g3:2 d3+g3:2 e3+g3:4 r:4',
     'g3:4 g3:2 a3:2 b3:4 b3:4', 'f#3:4 f#3:2 g#3:2 a3:4 a3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3+f#3:2 e3+g#3:2 e3+a3:4 r:4',
     'g3:4 g3:2 a3:2 b3:4 b3:4', 'f#3:4 f#3:2 g#3:2 a3:4 a3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3+f#3:2 e3+g#3:2 e3+a3:4 r:4') }],
@@ -943,7 +946,7 @@ const CANON = scorePiece({ name: 'Le Canon', bpm: 66, start: { cellos: 1, basses
   horns: [{ notes: C2, up: -12, loud: 0.8 }, { from: 4, notes: C1, up: -12, loud: 0.7 }],
   woodwinds: [{ to: 3, notes: C2 }, { from: 4, notes: C4 }],
   timpani: [{ inst: 'timp', to: 3, loud: 0.7, notes: 'e3:4 r:28' }, { inst: 'timp', from: 4, notes: 'e3:4 r:4 b2:4 r:4 | r:4 e3:4 b2:4 b2:4' }, { inst: 'roll', from: 5, notes: 'r:24 b2:8' }] } });
-const PIECES = [P5, BEET, CANON, GRIEG, P4, P3, P2, P1];   /* (Henry, Dec 30, 16:29: "let's make Beethoven 7th the second song") */ let piece = 0, BARS = 8, oTempo = 1, oTempoAim = 1;
+const PIECES = [P5, BEET];   /* (Henry, Dec 30, 17:45: "let's just limit to gallop and Beethoven 7th for right now") the others are still written above: CANON, GRIEG, P4, P3, P2, P1 */ void [CANON, GRIEG, P4, P3, P2, P1];   /* (Henry, Dec 30, 16:29: "let's make Beethoven 7th the second song") */ let piece = 0, BARS = 8, oTempo = 1, oTempoAim = 1;
 function usePiece(i) { piece = i; const P = PIECES[i]; oTempo = oTempoAim = 1; O_STEP = P.step; BARS = P.bars || 8; OCH = P.ch; TUNE = P.tune; PART = P.part; scaleOf = P.scale; for (const c of SECS) { c.pizz = (P.pizz || []).includes(c.id); c.trem = false; } }
 usePiece(0);
 function orchStep(n, t) {
@@ -986,6 +989,7 @@ function orchPause(on) {                   // a tap on the podium: everyone stop
 }
 /* What the podium is for, drawn on it: the middle stops and starts the orchestra; the arrow up and down is everyone louder or softer;
    the arrow across is slower or faster. While you slide, it shows what you are changing. */
+let podLean = [0, 0];
 const LEFTG = ['violins', 'violas', 'horns', 'woodwinds'], RIGHTG = ['cellos', 'basses', 'timpani', 'woodwinds'];
 function podMarks(g, line, at) {             // the podium is a drawn joystick: straight up or down is everyone; lean it left or right and only that side of the orchestra follows
   const cx = g.cx, cy = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, u = clamp(Math.min(g.RX, g.RY) * podOf(g) * 0.3, 9, g.rows ? 32 : 22), ink = '#2A1233';
@@ -998,13 +1002,18 @@ function podMarks(g, line, at) {             // the podium is a drawn joystick: 
   const D = Math.PI / 180, wide = g.rows ? 2.3 : 1.9;
   arrow(90 * D, 1.55, 3, 0.9); arrow(270 * D, 1.55, 3, 0.9);
   for (const a of [142, 38, 218, 322]) arrow(a * D, wide, 2.4, 0.7);
-  ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.ellipse(cx, cy, u * 0.26, u * 0.24, 0, 0, 7); ctx.fill();
   ctx.restore();
+  const ox = cx + clamp(podLean[0], -1, 1) * u * 1.1, oy = cy + clamp(podLean[1], -1, 1) * u * 1.1, r = u * 0.5;                    // the stick: the olive off his baton. It leans the way you push
+  ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ox, oy); ctx.stroke();
+  ctx.fillStyle = '#9DB24C'; ctx.beginPath(); ctx.ellipse(ox, oy, r * 1.12, r * 0.92, -0.3, 0, 7); ctx.fill(); ctx.lineWidth = 2.6; ctx.stroke();
+  ctx.globalAlpha = 0.45; ctx.strokeStyle = '#5E7426'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(ox + 1, oy + 1, r * 0.8, r * 0.62, -0.3, 0.3, 2.4); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = '#C8382E'; ctx.beginPath(); ctx.ellipse(ox + r * 0.42, oy - r * 0.1, r * 0.3, r * 0.26, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.fillStyle = '#F7E9D7'; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.ellipse(ox - r * 0.42, oy - r * 0.36, r * 0.2, r * 0.11, -0.5, 0, 7); ctx.fill(); ctx.restore();
 }
 /* Along the bottom, out of the way of the fingers that conduct: the beat (tap it to stop and start), and the tempo, on a slider of its own. */
 const TLO = 0.87, TSPAN = 1.15 / 0.87;                                           // (Henry, Dec 30: "you only really need to jog it sort of 5 to 10 to like 15 maybe beats per minute. Otherwise you're going to derail the orchestra")
 const beatBox = () => { if (W < H && !camOn) { const g = pit(); return { x: 44, y: g.cy - g.RY * g.pod * 0.5, r: 20 }; } return W < H ? { x: 58, y: H - 112, r: 23 } : { x: 56, y: H - 50, r: 23 }; };   // upright, the beat sits beside the podium, so the tempo has the whole width          // upright, both sit well above the phone's bottom edge
-const tempoGeo = () => W < H ? (camOn ? { x0: 128, x1: W - 34, y: H - 112 } : { x0: 40, x1: W - 40, y: H - 108 }) : { x0: W / 2 - 220, x1: W / 2 + 220, y: H - 36 };
+const tempoGeo = () => W < H ? (camOn ? { x0: 128, x1: W - 34, y: H - 112 } : { x0: 40, x1: W - 40, y: H - 122 }) : { x0: W / 2 - 220, x1: W / 2 + 220, y: H - 36 };
 const tempoPos = () => Math.log(oTempoAim / TLO) / Math.log(TSPAN);
 function tempoAt(x) { const t = tempoGeo(); oTempoAim = TLO * Math.pow(TSPAN, clamp((x - t.x0) / (t.x1 - t.x0), 0, 1)); if (Math.abs(oTempoAim - 1) < 0.012) oTempoAim = 1; podShow = { tempo: true, at: performance.now() }; }
 function tempoDraw(at) {
@@ -1124,9 +1133,18 @@ function orchDraw(now, coarse) {
   }
   const pod = () => { const A0 = g.rows ? 150 : 180, A1 = g.rows ? 30 : 0; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / 12, podOf(g) * (1 + wob(77, i) * 0.02)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineTo(...pitPt(g, A1, 0)); ctx.lineTo(...pitPt(g, A0, 0)); ctx.closePath(); };   // the podium
   if (all) { ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.RX * 0.33, Math.PI, 2 * Math.PI); ctx.clip(); scribble(g.cx, g.cy - g.RY * 0.1, g.RX * 0.3, '#F49AC2', 0.75, 5, 61); ctx.restore(); }
-  pod(); ctx.fillStyle = '#F7C9DD'; ctx.globalAlpha = all ? 1 : 0.85; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = line; ctx.lineWidth = all ? 3.4 : 2.3; ctx.stroke();
+  // (17:45: "can we do some of our artwork style to the conductor's podium to make that a bit cooler?") the podium is the pink checked cloth from the jar lids, inked twice
+  pod(); ctx.save(); ctx.clip(); ctx.fillStyle = '#F7C9DD'; ctx.fillRect(g.cx - g.RX, g.cy - g.RY, g.RX * 2, g.RY + 8);
+  { const q = clamp(Math.min(g.RX, g.RY) * 0.055, 9, 17), x0 = g.cx - g.RX, y0 = g.cy - g.RY * 0.6; ctx.fillStyle = '#F49AC2'; ctx.globalAlpha = 0.5;
+    for (let x = x0, i = 0; x < g.cx + g.RX; x += q, i++) if (i % 2) ctx.fillRect(x + wob(31, i) * 1.2, y0, q, g.RY * 0.6 + 8);
+    for (let y = y0, i = 0; y < g.cy + 8; y += q, i++) if (i % 2) ctx.fillRect(x0, y + wob(37, i) * 1.2, g.RX * 2, q); }
+  ctx.restore(); ctx.globalAlpha = 1; pod(); ctx.strokeStyle = '#1A0820'; ctx.lineWidth = all ? 4 : 3.2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.save(); ctx.translate(1.6, 1.4); pod(); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; podMarks(g, line, at); tempoDraw(at); placePlay();
-  if (!pizzKnown && !camOn && at - hintAt < 9000) { const top = g.cy - g.RY - 18, [hx, hy] = top > 118 ? [g.cx, top] : pitPt(g, 90, 0.88); label('double tap, or hold, a section', hx, hy, 21, '#F7C9DD', clamp((9000 - (at - hintAt)) / 800, 0, 1)); }   // the one thing nobody would guess (Henry: "I hate doing it, but I think we have to have a little tutorial")
+  if (!camOn && at - hintAt < 14000) {                                                        // (17:45: "towards the bottom of the screen… Let's just have it do that at the bottom there") two quiet lines, each time the piece starts, then gone
+    const a = clamp((14000 - (at - hintAt)) / 900, 0, 1) * 0.9, L = W < H ? [['hold a section to hear it solo', W / 2, H - 50], ['double tap to change how it plays', W / 2, H - 24]] : [['hold a section:', 70, H * 0.36], ['hear it solo', 70, H * 0.36 + 22], ['double tap:', 70, H * 0.36 + 56], ['change how it plays', 70, H * 0.36 + 78]];
+    for (const [tx, x, y] of L) label(tx, x, y, W < H ? 20 : 17, '#C7B3F5', a);
+  }
   {                                          // the beat, drawn the way a conductor moves: 1 down, 2 in, 3 out, 4 up. The ball travels it; move your hand with it.
     const B = beatBox(), PT = [[B.x, B.y + B.r], [B.x - B.r, B.y + B.r * 0.15], [B.x + B.r, B.y + B.r * 0.15], [B.x, B.y - B.r]];
     ctx.strokeStyle = '#C7B3F5'; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(B.x, B.y, B.r + 20, B.r + 18, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
@@ -1486,6 +1504,7 @@ canvas.addEventListener('pointermove', e => {
       const dx = p.x - f.sx, dy = p.y - f.sy, side = Math.abs(dx) > 0.5 * Math.abs(dy) ? Math.sign(dx) : 0;
       f.grp = side ? SECS.filter(c => (side < 0 ? LEFTG : RIGHTG).includes(c.id)) : SECS; f.base = new Map(f.grp.map(c => [c, c.n])); f.slid = true; if (!side) touchPick(ALL);
     }
+    if (f && f.aim === ALL) podLean = [(p.x - f.sx) / 50, (p.y - f.sy) / 50];
     if (f && f.aim) { if (Math.abs(f.sy - p.y) > 14 && !f.slid) { f.slid = true; touchPick(f.aim); } if (f.slid) { const d = Math.round((f.sy - p.y) / 26), n = clamp(f.n0 + d, 0, 5); if (f.aim === ALL && f.base) f.grp.forEach(c => setLevel(c, clamp(f.base.get(c) + d, 0, 5))); else [f.aim].forEach(c => setLevel(c, n));   // the podium moves everyone by the same amount from where you had them, so the balance you made stays (11:48: "Let's have it respect the differences")
       oTaught.num = true; mBase = null; } }
     return;
@@ -1497,7 +1516,7 @@ function lift(e) {
   if (!fingers.has(e.pointerId)) return;
   if (mode === 'theremin') { fingers.delete(e.pointerId); thFingers(); return; }
   if (mode === 'conduct') {
-    const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); clearTimeout(f.holdT); if (f.solo) { soloOff(); return; }
+    const f = fingers.get(e.pointerId); fingers.delete(e.pointerId); clearTimeout(f.holdT); if (f.aim === ALL) podLean = [0, 0]; if (f.solo) { soloOff(); return; }
     if (!f.slid && f.aim && f.aim !== ALL) { const nw = performance.now(); if (nw - (f.aim.tapAt || 0) < 380) { const c = f.aim, str = STR.includes(c.id); if (!str) c.pizz = !c.pizz; else if (c.trem) c.trem = false; else if (c.pizz) { c.pizz = false; c.trem = true; } else c.pizz = true; c.tapAt = 0;   // strings go round: bowed, plucked, trembling, bowed
       if (!pizzKnown) { pizzKnown = true; try { localStorage.setItem('alajam.maestro.pizz', '1'); } catch (e) {} } } else f.aim.tapAt = nw; }   // two quick taps on a string section: plucked, or bowed again
     if (f.beat) return;
