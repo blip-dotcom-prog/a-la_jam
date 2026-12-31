@@ -103,9 +103,10 @@ body.live #modes{left:128px;top:18px}
 #pick{position:absolute;left:50%;transform:translateX(-50%);top:54px;display:flex;gap:6px;align-items:center;white-space:nowrap}
 @media (pointer:coarse){#pick{top:62px}}
 body #pick #band,body #pick #tune{position:static;min-width:128px;text-align:center}
-#tools [hidden],body.cond #pick{top:13px;left:calc(50% + 14px)}
-body.cond #pick .arw{display:none}
-body.cond #pick #tune{font-size:19px;padding:2px 10px 4px;min-width:0}
+#tools [hidden],body #pick{top:13px;left:calc(50% + 14px)}
+body #pick .arw{display:none}
+body #pick #band{font-size:19px;padding:2px 10px 4px;min-width:0}
+body.cond #pick #tune{font-size:17px;line-height:1;padding:3px 9px 5px;min-width:0;max-width:158px;white-space:normal;text-align:center}
 #pick [hidden],#drawer [hidden],#drawer[hidden],#canBtn[hidden],#menuBtn[hidden]{display:none}
 body #pick #tune{background:#C7B3F5;color:#2A1233;border:2px solid #1A0820;border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;font-size:22px;padding:2px 14px 4px;font-weight:700}
 body #pick .arw{background:#F49AC2;border:2px solid #1A0820;border-radius:12px 8px 13px 7px / 8px 13px 7px 12px;padding:3px 7px 1px;min-height:36px;line-height:0}
@@ -163,7 +164,7 @@ let theme = PAPER, seeMe = false;
 function world() {
   seeMe = camOn && mirror[mode]; theme = seeMe ? PAPER : PLUM;
   video.classList.toggle('on', seeMe); document.body.classList.toggle('plum', theme.plum);
-  $('mirror').hidden = !started || !camOn; $('mirror').setAttribute('aria-pressed', mirror[mode]); $('camBtn').hidden = !started || mode === 'strings'; $('camBtn').setAttribute('aria-pressed', camOn); if (/^camera( control)?$/.test($('camBtn').textContent)) $('camBtn').textContent = camLabel();
+  $('mirror').hidden = !started || !camOn; $('mirror').setAttribute('aria-pressed', mirror[mode]); $('camBtn').hidden = !started; $('camBtn').setAttribute('aria-pressed', camOn); if (/^camera( control)?$/.test($('camBtn').textContent)) $('camBtn').textContent = camLabel();
   $('menuBtn').hidden = !started; document.body.classList.toggle('cond', mode === 'conduct'); showPlay(); $('canBtn').hidden = !started; $('prevP').hidden = $('nextP').hidden = !started; $('band').hidden = !started || mode === 'conduct';   // the harp plays by touch; the theremin and Maestro can also be played in the air
   $('wideBtn').hidden = !started || mode !== 'conduct'; $('tune').hidden = !started || mode !== 'conduct'; $('tune').textContent = PIECES[piece].name;
   $('meter').hidden = !seeMe;                                                 // the tracking numbers only show with the camera picture
@@ -443,7 +444,7 @@ function pit() {                            // sized to the screen: a phone held
   if (!camOn && W < H) {                     // an upright phone (Henry, Dec 30: "the orchestra looks really narrow and jammed in there"): rows of seats across the whole width, bowed a little round the podium
     const top = 84, bow = 50, cy = H - 196; return { cx: W / 2, cy, RX: W * 0.485, RY: cy - top - bow, bow, k0: 0.66, rows: true, ring: [[0.34, 0.65], [0.69, 1]], pod: 0.28 };   // (11:42: "let's just make it a curve. As if… there's like a few seats in the front and more in the back")
   }
-  if (!camOn) { const top = 72, room = H - top - 74, RX = Math.min(W * 0.49, room / 0.74), RY = clamp(room, RX * 0.74, RX * 1.75); return { cx: W / 2, cy: top + RY + Math.max(0, room - RY) * 0.4, RX, RY }; }
+  if (!camOn) { /* (Henry, Dec 30, 18:01: "The horizontal view gets a little bit small and convoluted on the phone") a phone on its side has little height: the half circle is wider and lower, to fill it */ const top = 62, room = H - top - 70, RX = Math.min(W * 0.4, room / 0.5), RY = clamp(room, RX * 0.5, RX * 1.75); return { cx: W / 2, cy: top + RY + Math.max(0, room - RY) * 0.4, RX, RY }; }
   const tall = W < H ? 1.2 : 0.72, RX = Math.min(W * 0.47, (H - 196) / tall), RY = RX * tall;
   return { cx: W / 2, cy: Math.min(Math.max(100 + RY, H * 0.5), H - 96), RX, RY };
 }
@@ -510,7 +511,7 @@ async function loadSamples() {
       const bin = atob(e.b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); e.b = null;
       jobs.push(new Promise((ok, no) => ac.decodeAudioData(u.buffer, ok, no)).then(buf => { e.buf = buf; }));
     }
-    await Promise.all(jobs); SMP = S; smpState = 'ready';
+    await Promise.all(jobs); SMP = S; smpState = 'ready'; hintAt = performance.now();   /* the three hints begin once the players can be heard */
   } catch (err) { smpState = 'failed'; }   // the drawn sounds carry on
 }
 const SKEY = { violins: 'vn', violas: 'va', cellos: 'vc', basses: 'cb', horns: 'hn', woodwinds: 'ob' }, SGAIN = { violins: 0.34, violas: 0.3, cellos: 0.36, basses: 0.5, horns: 0.34, woodwinds: 0.3 }, STR = ['violins', 'violas', 'cellos', 'basses'];
@@ -854,7 +855,7 @@ const GRIEG = scorePiece({ name: 'Grieg: Mountain King', bpm: 112, pizz: ['violi
 /* Beethoven, Symphony No. 7, second movement, Allegretto (1812): the 24-bar theme, from the string parts of the score. Violas, cellos and basses have it as written;
    the violins have it an octave up, as the second violins do when they come in; the horns carry the long singing line that the violas and cellos play over it.
    Two of Beethoven's bars are one of ours, so the beat pattern still counts four. The timpani part is ours: he keeps them silent here. */
-const BEET = scorePiece({ name: 'Beethoven 7', bpm: 76, start: { violas: 1, cellos: 1, basses: 1 }, lead: () => ['woodwinds'], lines: {
+const BEET = scorePiece({ name: 'a touch of the Ludwig van no. 7', bpm: 76, start: { violas: 2, cellos: 2, basses: 2 }, lead: () => ['woodwinds'], lines: {
   violas: [{ notes: rpt('e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3:2 d3+f#3:2 e3+g3:4 e3+g3:4', 'd3+g3:4 c3+g3:2 d3+g3:2 e3+g3:4 r:4',
     'g3:4 g3:2 a3:2 b3:4 b3:4', 'f#3:4 f#3:2 g#3:2 a3:4 a3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3+f#3:2 e3+g#3:2 e3+a3:4 r:4',
     'g3:4 g3:2 a3:2 b3:4 b3:4', 'f#3:4 f#3:2 g#3:2 a3:4 a3:4', 'e3:4 e3:2 e3:2 e3:4 e3:4', 'e3:4 e3+f#3:2 e3+g#3:2 e3+a3:4 r:4') }],
@@ -932,7 +933,7 @@ const PART5 = {
     if (n >= 4 && h >= 4 && s % 8 === 0) mallet(c, t, a - 12, 0.7);
     if (n >= 2 && s === 0 && bar % 2 === 0) timp(c, t, near(ch[0], 45), 0.4);                                           // one soft stroke marks each new chord
   } };
-const P5 = { name: 'Gallop', step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, cellos: 1 } };
+const P5 = { name: 'Gallop', step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, violas: 2, cellos: 2, basses: 2 } };
 /* Le Canon: ours (Henry, Dec 30, 12:23: "rewrite Pachelbel's canon, and we'll just call it Le Canon… so many people have heard it at weddings nonstop").
    The same idea, none of his notes: eight bass notes going round, in E minor this time, and four phrases written to fit over them, one waiting in each section.
    Two bars, so everything comes round every eight beats: bring a line in, take one out, like a DJ with a record. Held at 4 or 5 a section moves on to its busier phrase. */
@@ -947,7 +948,8 @@ const CANON = scorePiece({ name: 'Le Canon', bpm: 66, start: { cellos: 1, basses
   woodwinds: [{ to: 3, notes: C2 }, { from: 4, notes: C4 }],
   timpani: [{ inst: 'timp', to: 3, loud: 0.7, notes: 'e3:4 r:28' }, { inst: 'timp', from: 4, notes: 'e3:4 r:4 b2:4 r:4 | r:4 e3:4 b2:4 b2:4' }, { inst: 'roll', from: 5, notes: 'r:24 b2:8' }] } });
 const PIECES = [P5, BEET];   /* (Henry, Dec 30, 17:45: "let's just limit to gallop and Beethoven 7th for right now") the others are still written above: CANON, GRIEG, P4, P3, P2, P1 */ void [CANON, GRIEG, P4, P3, P2, P1];   /* (Henry, Dec 30, 16:29: "let's make Beethoven 7th the second song") */ let piece = 0, BARS = 8, oTempo = 1, oTempoAim = 1;
-function usePiece(i) { piece = i; const P = PIECES[i]; oTempo = oTempoAim = 1; O_STEP = P.step; BARS = P.bars || 8; OCH = P.ch; TUNE = P.tune; PART = P.part; scaleOf = P.scale; for (const c of SECS) { c.pizz = (P.pizz || []).includes(c.id); c.trem = false; } }
+const PIZZ0 = ['violas', 'cellos', 'basses'];   // (Henry, Dec 30, 18:01: "let's bring everybody in on pizzicato except maybe the first violins to start with for the strings… people can turn it off at pizzicato because I just love pizzicato")
+function usePiece(i) { piece = i; const P = PIECES[i]; oTempo = oTempoAim = 1; O_STEP = P.step; BARS = P.bars || 8; OCH = P.ch; TUNE = P.tune; PART = P.part; scaleOf = P.scale; for (const c of SECS) { c.pizz = (P.pizz || PIZZ0).includes(c.id); c.trem = false; } }
 usePiece(0);
 function orchStep(n, t) {
   const s = n % 16, bar = Math.floor(n / 16) % BARS;
@@ -977,7 +979,7 @@ function placePlay() {                     // (16:29: "it sits right below the j
 }
 function showPlay() { placePlay(); const b = $('playBtn'); b.hidden = !started; const on = mode === 'conduct' ? !oPaused : bandLive;   // (17:26: "the play and pause button isn't in the harp right now") in the harp and the theremin it is the band's
   if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = on ? STOP_SVG : PLAY_SVG; b.setAttribute('aria-label', on ? 'stop' : 'play'); } }
-const START0 = { cellos: 1, violas: 1 };          // (16:51: "when people start out, it should start out very chill so that they can build up the sound") every piece begins with one or two sections, at their quietest
+const START0 = { violas: 2, cellos: 2, basses: 2 };          // (16:51: "when people start out, it should start out very chill so that they can build up the sound") every piece begins with one or two sections, at their quietest
 const POD = 0.28; let oPaused = false, podShow = null;
 function orchPause(on) {                   // a tap on the podium: everyone stops where they are, and carries on from there
   if (!orch || !started) return; const t = ac.currentTime;
@@ -992,7 +994,7 @@ function orchPause(on) {                   // a tap on the podium: everyone stop
 let podLean = [0, 0];
 const LEFTG = ['violins', 'violas', 'horns', 'woodwinds'], RIGHTG = ['cellos', 'basses', 'timpani', 'woodwinds'];
 function podMarks(g, line, at) {             // the podium is a drawn joystick: straight up or down is everyone; lean it left or right and only that side of the orchestra follows
-  const cx = g.cx, cy = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, u = clamp(Math.min(g.RX, g.RY) * podOf(g) * 0.3, 9, g.rows ? 32 : 22), ink = '#2A1233';
+  const cx = g.cx, cy = g.cy - (g.rows ? g.RY + g.bow : g.RY) * podOf(g) * 0.5, u = clamp(Math.min(g.RX, g.RY) * podOf(g) * 0.3, 9, g.rows ? 32 : 22), ink = '#D9CCF7';
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ink; ctx.fillStyle = ink;
   const arrow = (ang, len, w, a) => {
     const c = Math.cos(ang), sn = -Math.sin(ang), x0 = cx + c * u * 0.55, y0 = cy + sn * u * 0.55, x1 = cx + c * u * len, y1 = cy + sn * u * len, hx = -sn, hy = c;
@@ -1133,16 +1135,17 @@ function orchDraw(now, coarse) {
   }
   const pod = () => { const A0 = g.rows ? 150 : 180, A1 = g.rows ? 30 : 0; ctx.beginPath(); for (let i = 0; i <= 12; i++) { const [x, y] = pitPt(g, A0 + (A1 - A0) * i / 12, podOf(g) * (1 + wob(77, i) * 0.02)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.lineTo(...pitPt(g, A1, 0)); ctx.lineTo(...pitPt(g, A0, 0)); ctx.closePath(); };   // the podium
   if (all) { ctx.save(); ctx.beginPath(); ctx.arc(g.cx, g.cy, g.RX * 0.33, Math.PI, 2 * Math.PI); ctx.clip(); scribble(g.cx, g.cy - g.RY * 0.1, g.RX * 0.3, '#F49AC2', 0.75, 5, 61); ctx.restore(); }
-  // (17:45: "can we do some of our artwork style to the conductor's podium to make that a bit cooler?") the podium is the pink checked cloth from the jar lids, inked twice
-  pod(); ctx.save(); ctx.clip(); ctx.fillStyle = '#F7C9DD'; ctx.fillRect(g.cx - g.RX, g.cy - g.RY, g.RX * 2, g.RY + 8);
-  { const q = clamp(Math.min(g.RX, g.RY) * 0.055, 9, 17), x0 = g.cx - g.RX, y0 = g.cy - g.RY * 0.6; ctx.fillStyle = '#F49AC2'; ctx.globalAlpha = 0.5;
-    for (let x = x0, i = 0; x < g.cx + g.RX; x += q, i++) if (i % 2) ctx.fillRect(x + wob(31, i) * 1.2, y0, q, g.RY * 0.6 + 8);
-    for (let y = y0, i = 0; y < g.cy + 8; y += q, i++) if (i % 2) ctx.fillRect(x0, y + wob(37, i) * 1.2, g.RX * 2, q); }
+  // (18:01: "let's not have the pink for the conductors platform. Let's have the conductors platform just be like a dark purple") dark purple, hatched in pencil, inked twice
+  pod(); ctx.save(); ctx.clip(); ctx.fillStyle = '#4A2170'; ctx.fillRect(g.cx - g.RX, g.cy - g.RY, g.RX * 2, g.RY + 8);
+  { const q = clamp(Math.min(g.RX, g.RY) * 0.05, 8, 14), x0 = g.cx - g.RX * 0.5, x1 = g.cx + g.RX * 0.5, y0 = g.cy - g.RY * 0.6, hh = g.RY * 0.6 + 8; ctx.strokeStyle = '#7A4FB0'; ctx.lineWidth = 1.3; ctx.globalAlpha = 0.5; ctx.lineCap = 'round';
+    for (let x = x0, i = 0; x < x1; x += q, i++) { ctx.beginPath(); ctx.moveTo(x + wob(31, i) * 1.5, y0 + hh); ctx.lineTo(x + hh * 0.45 + wob(37, i) * 1.5, y0); ctx.stroke(); } }
   ctx.restore(); ctx.globalAlpha = 1; pod(); ctx.strokeStyle = '#1A0820'; ctx.lineWidth = all ? 4 : 3.2; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.save(); ctx.translate(1.6, 1.4); pod(); ctx.globalAlpha = 0.4; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1;
   ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; podMarks(g, line, at); tempoDraw(at); placePlay();
-  if (!camOn && at - hintAt < 14000) {                                                        // (17:45: "towards the bottom of the screen… Let's just have it do that at the bottom there") two quiet lines, each time the piece starts, then gone
-    const a = clamp((14000 - (at - hintAt)) / 900, 0, 1) * 0.9, L = W < H ? [['hold a section to hear it solo', W / 2, H - 50], ['double tap to change how it plays', W / 2, H - 24]] : [['hold a section:', 70, H * 0.36], ['hear it solo', 70, H * 0.36 + 22], ['double tap:', 70, H * 0.36 + 56], ['change how it plays', 70, H * 0.36 + 78]];
+  if (!camOn && now - hintAt < 15000) {                                                        // (17:45: "towards the bottom of the screen… Let's just have it do that at the bottom there") two quiet lines, each time the piece starts, then gone
+    // (18:01: "let's also add the instruction that like if you click and drag on each section, you can bring it up and down") three now, one at a time so the screen stays simple
+    const HN = [['drag a section up or down'], ['hold a section to hear it solo'], ['double tap to change how it plays']];
+    const tH = Math.max(0, now - hintAt), k = Math.min(2, Math.floor(tH / 5000)), tk = tH - k * 5000, a = clamp(tk / 500, 0, 1) * clamp((5000 - tk) / 600, 0, 1) * 0.9, L = [[HN[k][0], W / 2, W < H ? H - 30 : H - 17]];   /* on its side: one line under the tempo, between slow and fast, clear of the players */
     for (const [tx, x, y] of L) label(tx, x, y, W < H ? 20 : 17, '#C7B3F5', a);
   }
   {                                          // the beat, drawn the way a conductor moves: 1 down, 2 in, 3 out, 4 up. The ball travels it; move your hand with it.
@@ -1259,7 +1262,9 @@ function thRoom(now, n) {                  // a room with depth, and the instrum
 }
 let thKey = null, thRested = false, thMany = false, thSecond = false, thSwap = true, thHold = null, thThrow = null, thThrowT = -1e9, thThrown = false, thTwo = false, thLast = null;
 function thUpdate(now) {                   // one hand plays everything. A second hand is an extra, never needed.
-  if (mode !== 'theremin' || !th) return;
+  const harp = mode === 'strings';        // on the harp screen the theremin is the hand over the phone (camera control), or a finger on the harp's sound box
+  if (!(mode === 'theremin' || harp) || !th) return;
+  if (harp && !camOn && !thTouch) { if (thNow) { thSet(null); thNow = null; } return; }
   const live = k => hands[k] && now - hands[k].seen < 250 && hands[k].lr != null;
   if (!thKey || !live(thKey)) thKey = live('R') ? 'R' : live('L') ? 'L' : null;     // the first hand in is the playing hand, left or right
   if (thKey) thLast = thKey;
@@ -1271,8 +1276,8 @@ function thUpdate(now) {                   // one hand plays everything. A secon
     if (range.lo == null) { range.lo = ph.lr - 0.4; range.hi = ph.lr + 0.4; }     // where your hand starts is the middle of the range
     range.lo = Math.min(range.lo, ph.lr); range.hi = Math.max(range.hi, ph.lr);   // and the range grows to fit your reach
     const nearness = clamp((ph.lr - range.lo) / ((range.hi - range.lo) * 0.85), 0, 1), height = lift(ph);   // the top arrives a little before your reach runs out
-    u = thSwap ? height : nearness;                                               // a true theremin: nearer = higher. (Swapped: up = higher.)
-    vol = Math.max(0.06, thSwap ? nearness : height);                             // and the other direction is loudness
+    u = harp ? nearness : thSwap ? height : nearness;                             // a true theremin: nearer = higher. (Swapped: up = higher.) Over a phone lying flat, nearer is lower down: the hand going up and down is the pitch
+    vol = harp ? 0.72 : Math.max(0.06, thSwap ? nearness : height);                             // and the other direction is loudness
     const f = fingersOf(ph, now, 110, 60); n = f == null ? 1 : f;                 // fingers = how many notes and how bright; a fist = rest. It answers in a blink.
     if (n === 0) thRested = true; if (n > 1) thMany = true;
     if (oh) { tone = lift(oh); thSecond = true; }                                 // second hand, if there is one: up = brighter
@@ -1400,7 +1405,7 @@ async function loadReader() {
     let model = null;                       // the model as a plain file where the site can serve one; otherwise packed as a script
     if (LIVE) { try { const r = await fetch('maestro/hand_landmarker.task'); if (r.ok) model = new Uint8Array(await r.arrayBuffer()); } catch (e) {} }
     if (!model) { const b64 = (await import('./maestro/hand_model.mjs')).default, bin = atob(b64); model = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) model[i] = bin.charCodeAt(i); }
-    readerKit = { HandLandmarker: mod.HandLandmarker, model, files: await mod.FilesetResolver.forVisionTasks('lib/wasm') };
+    readerKit = { HandLandmarker: mod.HandLandmarker, model, files: await mod.FilesetResolver.forVisionTasks('maestro/wasm') };
     await makeReader(/cpu/.test(location.hash) ? 'CPU' : 'GPU');
     readerState = 'ready'; if (!started) $('msg').textContent = '';
   } catch (e) {
@@ -1437,12 +1442,12 @@ function onHands(res, now) {
     if (!was && gap < 0.28) h.pinch = true; else if (was && gap > 0.45) { h.pinch = false; h.cool = now + 250; }
     const mx = (pts[4].x + pts[8].x) / 2, my = (pts[4].y + pts[8].y) / 2;
     if (h.pinch && was) { h.px += (mx - h.px) * 0.6; h.py += (my - h.py) * 0.6; } else { h.px = mx; h.py = my; }
-    if (mode !== 'strings') return;
+    if (mode !== 'strings' || camOn) return;   // (with the camera on, the hand in the air is the theremin now, not a harpist)
     const mute = h.pinch || now < h.cool;            // a pinching hand is pulling a string, not strumming
     for (const t of TIPS) moveTip(key + t, pts[t].x, pts[t].y, now, key, mute);
   });
   if (mode === 'conduct') maestro(now);
-  if (mode !== 'strings') return;
+  if (mode !== 'strings' || camOn) return;
   const L = hands.L, R = hands.R, liveL = L && now - L.seen < 250, liveR = R && now - R.seen < 250;
   if (liveL && liveR && L.pinch && R.pinch) {
     if (!draft || draft.src !== 'hands') draft = { src: 'hands', who: 'R' };
@@ -1491,11 +1496,13 @@ canvas.addEventListener('pointerdown', e => {
     if (Math.abs(p.y - tg.y) < 26 && p.x > tg.x0 - 22 && p.x < tg.x1 + 22) { f.tempo = f.slid = true; tempoAt(p.x); return; }
     if (Math.hypot(p.x - B.x, p.y - B.y) < B.r + 22) { f.beat = true; return; }
     const a = aimAt(p.x, p.y); f.aim = a; f.slid = false; if (a && a !== ALL) f.holdT = setTimeout(() => { if (!f.slid && fingers.has(e.pointerId)) { f.solo = true; soloOn(a); } }, 430); f.n0 = a === ALL ? Math.round(SECS.reduce((q, c) => q + c.n, 0) / SECS.length) : a ? a.n : 0; return; }
+  if (thStrip(p)) { fingers.delete(e.pointerId); thInit(); thFing.set(e.pointerId, p); thFromStrip(); return; }   // a finger on the sound box sings
   tips.delete('p' + e.pointerId); touchDraft();
 });
 canvas.addEventListener('pointermove', e => {
   if (!started) return;
   const p = at(e), now = performance.now(), f = fingers.get(e.pointerId);
+  if (thFing.has(e.pointerId)) { thFing.set(e.pointerId, p); thFromStrip(); return; }
   if (f) { f.x = p.x; f.y = p.y; }
   if (mode === 'theremin') { if (f && f.knob) { const v = clamp(f.v0 + (f.sy - p.y) / 110, 0, 1); if (f.knob === 'fat') thFat = v; else thLoud = v; } if (f) thFingers(); return; }
   if (mode === 'conduct') {                                                    // press and slide: up for more, down for less
@@ -1512,7 +1519,11 @@ canvas.addEventListener('pointermove', e => {
   if (draft && draft.src === 'touch') { touchDraft(); return; }
   if (f ? f.type === 'touch' : e.pointerType !== 'touch') moveTip('p' + e.pointerId, p.x, p.y, now, 'R', false);
 });
+const thFing = new Map(), harpY = () => [Math.max(H * 0.1, 74) + H * 0.085, H - Math.max(40, H * 0.075)];
+const thStrip = p => { if (mode !== 'strings') return false; const [yT, yB] = harpY(); return p.y > yT - 10 && p.y < yB + 6 && p.x > W * (0.955 - 0.17 * clamp((p.y - yT) / (yB - yT), 0, 1)) - 14; };   // the leaning sound box on the harp's right side
+function thFromStrip() { const fs = [...thFing.values()]; if (!fs.length) { thTouch = null; return; } const [yT, yB] = harpY(), f = fs[fs.length - 1]; thTouch = { x: f.x, y: f.y, u: clamp((yB - f.y) / (yB - yT), 0, 1), v: 0.72, n: Math.min(5, fs.length) }; }
 function lift(e) {
+  if (thFing.has(e.pointerId)) { thFing.delete(e.pointerId); thFromStrip(); return; }
   if (!fingers.has(e.pointerId)) return;
   if (mode === 'theremin') { fingers.delete(e.pointerId); thFingers(); return; }
   if (mode === 'conduct') {
@@ -1809,13 +1820,37 @@ $('prevP').addEventListener('click', () => stepPick(-1)); $('nextP').addEventLis
 /* Can the jam (Henry, Dec 30: "we need our can the jam feature to can the last 30 seconds"). The app's own keeper (src/mobile/keep.js) holds the last
    30 to 60 seconds of whatever you hear, with nothing in the sound's path. Tap the jar and it hands them to the phone's share sheet, or saves the file. */
 let keeper = null, keepTried = false;
-async function keepStart() { if (keepTried || !ac) return; keepTried = true; try { const K = await import('./maestro/keep.mjs'); keeper = { roll: K.createRolling({ ctx: ac, master: out }), share: K.shareOrSave }; if (keeper.roll.ok) keeper.roll.start(); else keeper = null; } catch (e) { keeper = null; } }
+async function keepStart() { if (keepTried || !ac) return; keepTried = true; try { const K = await import('./maestro/keep.mjs'); keeper = { roll: K.createRolling({ ctx: ac, master: out }), share: K.shareOrSave }; if (keeper.roll.ok) { keeper.roll.start(); keeper.roll.active(true); } else keeper = null; } catch (e) { keeper = null; } }   // (active: the keeper only counts time while it is told something is playing; without that word the jar never had anything in it)
+/* The real jar (Henry, Dec 30: "The Maestro recording, I think it should be the 30-second recording of the main app"; "how do we get our jam mode working so we
+   can send that off with videos and like the rest of the app?"). The app's own jar sheet, in a frame laid over this page (lib/jar.html): the label, the trim,
+   the pantry shelf, the film and the send are all the app's. This page only hands it the last 30 seconds and goes quiet while it is open. */
+let jarF = null, jarReady = null, jarWas = null;
+function jarFrame() {
+  if (jarReady) return jarReady;
+  jarReady = new Promise((ok, no) => {
+    jarF = document.createElement('iframe'); jarF.id = 'jarFrame'; jarF.title = 'your jar of jam'; jarF.hidden = true; jarF.setAttribute('allow', 'autoplay; web-share; clipboard-write');
+    jarF.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:60;background:transparent';
+    const t = setTimeout(() => no(new Error('the jar did not open')), 15000);
+    addEventListener('message', e => { if (e.source !== jarF.contentWindow || !e.data) return; if (e.data.maestroJar === 'ready') { clearTimeout(t); ok(jarF.contentWindow.maestroJar); } if (e.data.maestroJar === 'closed') jarShut(); });
+    jarF.src = './maestro/jar.html'; document.body.appendChild(jarF);
+  });
+  jarReady.catch(() => { jarReady = null; if (jarF) { jarF.remove(); jarF = null; } });
+  return jarReady;
+}
+function jarShut() { if (jarF) jarF.hidden = true; $('canBtn').classList.remove('busy'); if (keeper) keeper.roll.active(true); if (jarWas) { if (jarWas.orch) orchPause(false); if (jarWas.band) setBand(true); jarWas = null; } }
 $('canBtn').addEventListener('click', async () => {
   startAudio(); const b = $('canBtn'); if (b.classList.contains('busy')) return;
   const no = () => { b.classList.remove('busy'); b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 400); };
-  if (!keeper) { await keepStart(); return no(); }
+  if (!keeper) await keepStart();
   b.classList.add('busy');
-  try { const take = await keeper.roll.take(); if (!take) return no(); await keeper.share(take, "maestro's jam"); b.classList.remove('busy'); } catch (e) { no(); }
+  try {
+    const J = await jarFrame(), has = keeper && keeper.roll.held >= 1;
+    jarWas = { orch: mode === 'conduct' && oLive, band: mode !== 'conduct' && bandLive };                 // the music stops while the jar is open, and comes back when it shuts, as in the app
+    if (jarWas.orch) orchPause(true); if (jarWas.band) { bandOn = false; bandPlay(false); }
+    jarF.hidden = false;
+    if (!has) { J.pantry(); return; }                                                                 // nothing played yet: the shelf, as in the app
+    J.waiting(); const take = await keeper.roll.take(); keeper.roll.active(false); await J.take(take);
+  } catch (e) { jarShut(); no(); }
 });
 $('tune').addEventListener('click', () => stepPick(1));
 $('camBtn').addEventListener('click', async () => {      // the camera is asked for here, when you press this, and nowhere else
@@ -1823,7 +1858,7 @@ $('camBtn').addEventListener('click', async () => {      // the camera is asked 
   startAudio(); const b = $('camBtn'); b.textContent = 'asking…'; if (readerState === 'idle') { readerState = 'loading'; loadReader(); }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-    video.srcObject = stream; await video.play(); camOn = true; b.textContent = camLabel(); world();
+    video.srcObject = stream; await video.play(); camOn = true; b.textContent = camLabel(); if (mode === 'strings') { startAudio(); thInit(); } world();
   } catch (e) { b.textContent = e && e.name === 'NotFoundError' ? 'no camera found' : 'camera not allowed'; setTimeout(() => { b.textContent = camLabel(); }, 2600); }
 });
 canvas.addEventListener('pointerup', e => { if (started || opening) return; const p = at(e), B = jarBox(); if (Math.abs(p.x - B.x) < B.w * 1.25 && Math.abs(p.y - B.y) < B.h * 1.25) openJar(true); });
@@ -1846,9 +1881,9 @@ try { hot && hot.snapshot && hot.snapshot(() => ({ strings: strings.map(s => [s.
 function boot(d) { try { ((d && d.strings) || []).slice(0, MAXS).forEach(a => strings.push(mk(a[0], a[1], a[2], a[3], a[4], 0))); } catch (e) {} }
 if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 
-window.airStrings = { voices: () => VOICES.size, paused: () => oPaused, keeper: () => keeper && { held: keeper.roll.held, live: keeper.roll.live }, aimName: (x, y) => { const a = aimAt(x, y); return a === ALL ? 'all' : a ? a.id : null; }, lab: () => ({ smp: smpState, tempo: oTempoAim, pizz: SECS.map(c => !!c.pizz), trem: SECS.map(c => !!c.trem), bars: BARS }), hands, openJar, jarBox, secPos, SECS, renderPluck, freqOf, noteFor, strings, snap, state: () => ({ mode, started, camOn, chip, readerState, fps, trackMs, thNow: thNow && { u: thNow.u, vol: thNow.vol, m: thNow.m, summit: thNow.summit, held: thNow.held }, audio: ac && ac.state, band: bandOn, step: stepN, oStep: oN, secs: SECS.map(c => c.id.slice(0, 4) + c.n).join(' '), sel: mSel === ALL ? 'all' : mSel ? mSel.id : null, lock: mLock, crashes: oCrashes, rest: !!(thNow && thNow.rest), notes: thNow ? thNow.ms.map(m => +m.toFixed(1)) : null, fingers: ['L', 'R'].map(k => hands[k] ? hands[k].fingers : null), peak: (() => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return +m.toFixed(3); })(), plum: theme.plum, seeMe, draft: !!draft, hands: ['L', 'R'].map(k => hands[k] && performance.now() - hands[k].seen < 300 ? (hands[k].pinch ? 'pinch' : 'open') : null) }) };
+window.airStrings = { thNote: () => thNow ? Math.round(thNow.m * 10) / 10 : null, jar: () => jarF && !jarF.hidden && jarF.contentWindow.maestroJar ? { mode: jarF.contentWindow.maestroJar.mode, shown: jarF.contentWindow.maestroJar.shown } : null, voices: () => VOICES.size, paused: () => oPaused, keeper: () => keeper && { held: keeper.roll.held, live: keeper.roll.live }, aimName: (x, y) => { const a = aimAt(x, y); return a === ALL ? 'all' : a ? a.id : null; }, lab: () => ({ smp: smpState, tempo: oTempoAim, pizz: SECS.map(c => !!c.pizz), trem: SECS.map(c => !!c.trem), bars: BARS }), hands, openJar, jarBox, secPos, SECS, renderPluck, freqOf, noteFor, strings, snap, state: () => ({ mode, started, camOn, chip, readerState, fps, trackMs, thNow: thNow && { u: thNow.u, vol: thNow.vol, m: thNow.m, summit: thNow.summit, held: thNow.held }, audio: ac && ac.state, band: bandOn, step: stepN, oStep: oN, secs: SECS.map(c => c.id.slice(0, 4) + c.n).join(' '), sel: mSel === ALL ? 'all' : mSel ? mSel.id : null, lock: mLock, crashes: oCrashes, rest: !!(thNow && thNow.rest), notes: thNow ? thNow.ms.map(m => +m.toFixed(1)) : null, fingers: ['L', 'R'].map(k => hands[k] ? hands[k].fingers : null), peak: (() => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return +m.toFixed(3); })(), plum: theme.plum, seeMe, draft: !!draft, hands: ['L', 'R'].map(k => hands[k] && performance.now() - hands[k].seen < 300 ? (hands[k].pinch ? 'pinch' : 'open') : null) }) };
 const THERA = /harp/.test(location.hash), THERA_LID = "<svg class=\"lidsvg\" viewBox=\"0 0 159 87\" width=\"137\" height=\"75\" aria-hidden=\"true\" overflow=\"visible\"><defs><clipPath id=\"ld1c\"><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\"/></clipPath><filter id=\"ld1w\" x=\"-8%\" y=\"-40%\" width=\"116%\" height=\"180%\"><feTurbulence type=\"fractalNoise\" baseFrequency=\".08\" numOctaves=\"2\" seed=\"7\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"1.6\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter></defs><g class=\"lidmore\"></g><g class=\"lidshadow\"><path d=\"M143.8 84.7 Q141.7 88.1 140.2 91.2 Q135 94 129.8 96.5 Q121.7 99.1 114 101.4 Q103.8 102.2 94.2 103.5 Q83.8 103.3 72.8 103.3 Q63.2 102.2 53.2 101.2 Q44.8 99 37.1 96.5 Q32 93.7 26.9 91 Q25.1 87.8 23.7 84.7 Q25.2 81.6 27.1 77.6 Q32.3 75.4 37.4 72.5 Q45.2 70.6 53.1 68.3 Q63.5 67.1 73.2 65.3 Q83.3 65.6 93.9 65.4 Q103.9 66.6 113.3 68.3 Q121.9 69.9 130 71.9 Q134.8 74.9 140.1 77.8 Q141.7 81.5 143.6 84.7Z\" fill=\"#12001A\" opacity=\".26\"/><path d=\"M139.7 85.6 Q137.6 88.8 135.6 91.6 Q129.8 94.2 123.2 96.3 Q114.4 97.9 105.9 99.4 Q95.1 99.9 84.4 101 Q73.5 100 63.2 99.8 Q54.6 98.3 45.5 96.5 Q39.5 93.7 33.4 91.3 Q31.3 88.6 29.3 85.7 Q31.8 83.1 33.6 80.1 Q39.4 77.9 45.2 75.1 Q54.2 73.5 63 72 Q73.7 71.4 84.5 70.7 Q95.2 71 105.3 71.5 Q114.4 73.2 123.9 75.4 Q130.1 77.4 136 79.7 Q137.6 82.4 139.9 85.7Z\" fill=\"#12001A\" opacity=\".14\"/><path d=\"M85.6 97.5 l5.1 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M96.1 97.5 l5.1 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M106.5 97.5 l6 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M117 97.5 l5.9 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M127.4 97.5 l5.4 -20.7\" fill=\"none\" stroke=\"#12001A\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/></g><path d=\"M25.9 53.6 Q80 54.2 132.9 53.7 Q132.3 64.2 131.1 73.9 Q105.7 78.9 79.7 84.9 Q53.3 79.2 28.1 74.2Z\" fill=\"#D2412F\" stroke=\"#2A1A22\" stroke-width=\"2\"/><g class=\"lidbody\"><g class=\"lidband\"><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\" fill=\"#F49AC2\"/><g clip-path=\"url(#ld1c)\"><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\" fill=\"#2A1A22\" opacity=\".16\"/><path d=\"M117 81.6 l-5.9 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M121 81.6 l-5.7 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M125 81.6 l-5.4 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M129 81.6 l-5 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M133 81.6 l-5.5 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M137 81.6 l-5.1 -41.8\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.22\"/><path d=\"M24 44.7 Q24.1 55.2 24 65.5\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.45\"/><path d=\"M101 59 Q128.7 77 141 41.8 L143 81.6 L97.9 82.6Z\" fill=\"#2A1A22\" opacity=\".12\"/><g class=\"lidridges\"></g></g><path d=\"M17.8 41.8 Q18.4 48.1 18.2 54 Q19.9 58.1 21.2 61.7 Q25.6 65.2 29.6 69 Q36.3 72 43.4 74.6 Q52.1 76.7 60.4 78.2 Q69.7 78.7 79.6 79.7 Q89.2 79.2 98.3 78.5 Q106.9 76.3 115.7 74.9 Q122.2 71.8 129.4 68.8 Q133.7 65.8 137.8 61.7 Q139.6 58.1 141 54 Q141.3 47.6 140.8 42Z\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"2.3\" stroke-linejoin=\"round\"/></g><g class=\"lidtop\"><path d=\"M140.9 41.8 Q139.5 46 137.7 50 Q133.4 53.5 129.3 57 Q122.3 59.7 115.6 62.8 Q107.1 64.5 98.4 66.7 Q88.9 67.3 79.2 67.6 Q70.1 66.9 60.5 66.4 Q52.2 64.5 43.5 62.7 Q36.6 59.6 30 57 Q25.6 53.2 21 49.7 Q19.5 46 17.8 41.8 Q19.6 37.8 21.3 33.7 Q25.7 30.3 29.9 26.7 Q36.7 24 43.2 21 Q51.9 19.2 60.8 17.4 Q70 16.8 79.5 16.3 Q88.7 16.5 98.4 17.3 Q107 19.2 115.8 20.9 Q122.6 24 129.6 26.7 Q133.9 30.1 138 33.9 Q139.5 37.9 140.9 41.7Z\" fill=\"#F49AC2\"/><clipPath id=\"ld1t\"><path d=\"M140.9 41.8 Q139.5 46 137.7 50 Q133.4 53.5 129.3 57 Q122.3 59.7 115.6 62.8 Q107.1 64.5 98.4 66.7 Q88.9 67.3 79.2 67.6 Q70.1 66.9 60.5 66.4 Q52.2 64.5 43.5 62.7 Q36.6 59.6 30 57 Q25.6 53.2 21 49.7 Q19.5 46 17.8 41.8 Q19.6 37.8 21.3 33.7 Q25.7 30.3 29.9 26.7 Q36.7 24 43.2 21 Q51.9 19.2 60.8 17.4 Q70 16.8 79.5 16.3 Q88.7 16.5 98.4 17.3 Q107 19.2 115.8 20.9 Q122.6 24 129.6 26.7 Q133.9 30.1 138 33.9 Q139.5 37.9 140.9 41.7Z\"/></clipPath><g clip-path=\"url(#ld1t)\"><path d=\"M117.6 69.6 l-7.3 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M121.6 69.6 l-7.6 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M125.6 69.6 l-7.7 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M129.6 69.6 l-7.6 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M133.6 69.6 l-7.2 -55.6\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.18\"/><path d=\"M30.1 35.3 Q41.4 28.6 51.9 21.6 Q63.8 19.8 76.5 17.7\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.5\"/></g><path d=\"M140.9 41.8 Q139.5 46 137.7 50 Q133.4 53.5 129.3 57 Q122.3 59.7 115.6 62.8 Q107.1 64.5 98.4 66.7 Q88.9 67.3 79.2 67.6 Q70.1 66.9 60.5 66.4 Q52.2 64.5 43.5 62.7 Q36.6 59.6 30 57 Q25.6 53.2 21 49.7 Q19.5 46 17.8 41.8 Q19.6 37.8 21.3 33.7 Q25.7 30.3 29.9 26.7 Q36.7 24 43.2 21 Q51.9 19.2 60.8 17.4 Q70 16.8 79.5 16.3 Q88.7 16.5 98.4 17.3 Q107 19.2 115.8 20.9 Q122.6 24 129.6 26.7 Q133.9 30.1 138 33.9 Q139.5 37.9 140.9 41.7Z\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"2.3\" stroke-linejoin=\"round\"/><path d=\"M139.2 42.3 Q137.1 46.9 134.5 51.3 Q128.2 55.4 121.9 59.1 Q112.4 62 102.8 64.8 Q91.8 65.8 80.5 66.6 Q68.8 65.4 57.4 64.7 Q47.7 61.7 38.1 59 Q31.4 55.5 25.1 51.3 Q23 46.7 21 41.9 Q23.5 37.5 25.6 33 Q32.2 29.5 38.5 25.6 Q48 22.3 57.3 19.6 Q68.8 18.7 80.3 18.3 Q91.7 19.2 102.6 19.7 Q112.7 22.1 122.1 25.1 Q128.7 28.8 134.8 32.8 Q136.9 37.6 139.1 42.2Z\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"0.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.4\"/><path d=\"M19.6 40.2 Q21 37.7 21.9 34.8 Q24.3 32.4 27 29.9 Q30.8 27.5 34.5 25.5 Q39.5 23.7 44.4 21.8 Q50.1 20.6 55.6 19.2 Q62 18.2 68.2 17.6 Q74.7 17.5 81.5 17.1 Q87.8 17.7 94.5 17.9\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.62\"/><path d=\"M137.8 48.1 Q135.5 50.3 133.8 52.5 Q130.9 54.3 128.1 56.5 Q124.2 58.4 120.7 59.9 Q116.1 61.3 111.8 62.7 Q106.8 63.9 101.6 65 Q96.2 65.6 90.6 66.1 Q85.4 66.3 79.5 66.7 Q73.9 66.4 68.3 66.3\" fill=\"none\" stroke=\"#2A1A22\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.3\"/></g><path d=\"M19.6 50 Q21.9 52.3 24.2 55 Q27.5 57.1 30.8 59.5 Q35.2 61.6 39.5 63.4 Q44.5 64.8 49.8 66.3 Q55.3 67.2 61.3 68.5 Q67.6 69.2 73.6 69.6 Q79.8 69.5 86.2 69.5 Q92.6 68.8 98.5 68.2 Q104.2 67.2 110.1 66.1 Q115.4 64.5 120.4 63.1\" fill=\"none\" stroke=\"#FFF4E4\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.78\"/><path d=\"M24.3 53.8 Q27.8 56.1 31.2 58.5 Q36.1 60.6 40.6 62.5 Q46.3 64 51.7 65.6 Q58 66.6 64.3 67.6\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"1.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.9\"/><g class=\"lidlabel\"><path d=\"M133.9 41.7 Q131.6 46.7 129.7 50.9 Q124.2 54 118.3 57.9 Q109.5 60 100.4 62.5 Q89.6 63.9 79.4 65.3 Q69.1 64.2 58.6 63.4 Q49 60.4 40.4 57.6 Q34.3 53.8 28.7 50.8 Q27.2 46.2 24.6 41.9 Q26.9 37.7 29.5 33.4 Q35.5 29.5 41 25.1 Q49.8 23.3 58.7 21.2 Q69.5 19.8 79.9 18.7 Q90.3 19 100.6 20.1 Q109.7 22.7 118.6 25.3 Q124 29.1 129.8 32.8 Q131.5 37.5 134.2 41.9Z\" transform=\"translate(.8 1.2)\" fill=\"#2A1A22\" opacity=\".22\"/><path d=\"M133.9 41.7 Q131.6 46.7 129.7 50.9 Q124.2 54 118.3 57.9 Q109.5 60 100.4 62.5 Q89.6 63.9 79.4 65.3 Q69.1 64.2 58.6 63.4 Q49 60.4 40.4 57.6 Q34.3 53.8 28.7 50.8 Q27.2 46.2 24.6 41.9 Q26.9 37.7 29.5 33.4 Q35.5 29.5 41 25.1 Q49.8 23.3 58.7 21.2 Q69.5 19.8 79.9 18.7 Q90.3 19 100.6 20.1 Q109.7 22.7 118.6 25.3 Q124 29.1 129.8 32.8 Q131.5 37.5 134.2 41.9Z\" fill=\"#CFA673\" stroke=\"#2A1A22\" stroke-width=\"1.6\"/><clipPath id=\"ld1l\"><path d=\"M133.9 41.7 Q131.6 46.7 129.7 50.9 Q124.2 54 118.3 57.9 Q109.5 60 100.4 62.5 Q89.6 63.9 79.4 65.3 Q69.1 64.2 58.6 63.4 Q49 60.4 40.4 57.6 Q34.3 53.8 28.7 50.8 Q27.2 46.2 24.6 41.9 Q26.9 37.7 29.5 33.4 Q35.5 29.5 41 25.1 Q49.8 23.3 58.7 21.2 Q69.5 19.8 79.9 18.7 Q90.3 19 100.6 20.1 Q109.7 22.7 118.6 25.3 Q124 29.1 129.8 32.8 Q131.5 37.5 134.2 41.9Z\"/></clipPath><g clip-path=\"url(#ld1l)\"><g class=\"lidlabin\"><path d=\"M130 42 Q128.1 45.4 126.1 49.2 Q121 52.8 115.5 56.1 Q106.9 58.3 98.6 60.3 Q89.2 61.1 79.3 61.6 Q69.6 61 60.1 60.1 Q51.9 57.4 43.8 55.4 Q38.7 52.2 33 49 Q31 45.3 28.8 42 Q31 38.1 33.1 34.2 Q38.6 30.5 43.9 27.5 Q51.8 25.3 59.7 23.3 Q69.3 22.1 79.3 21.6 Q89.2 22.3 99.3 23.6 Q106.8 25.5 114.8 27.8 Q120.4 31.1 126.3 34.2 Q128.3 37.9 130 41.7Z\" fill=\"none\" stroke=\"#3A2414\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" opacity=\"0.35\"/><text x=\"79.5\" y=\"47.8\" font-family=\"Caveat,'Comic Sans MS',cursive\" font-weight=\"700\" font-size=\"19\" fill=\"#3A2414\" filter=\"url(#ld1w)\" text-anchor=\"middle\" rotate=\"2.9 -2.1 2.3 0.5 -2.7 1.6 -2.8 -2.9 1.7\">Theraharp</text></g></g></g></g><g class=\"lidarrow lidarrow-r\"><path d=\"M122.2 20.9 Q125.9 22.7 129.6 24.4 Q132.9 26.2 136 28 Q138.6 30.1 140.9 32.4 Q142.8 34.5 144.6 36.9 Q146 39.2 147.2 41.2 Q147.3 43.8 147.8 46.3 Q147.6 48.4 147.6 50.7 Q146.7 52.9 146 54.9 Q144.4 57 143.1 59.2 Q140.9 61.3 138.8 63.3 Q136 65.1 133.3 66.8 Q129.9 68.5 126.5 70.1 Q128 72.8 129.3 75.4 Q132.6 73.5 136.3 71.5 Q139 69.3 142 67.1 Q144.4 64.4 146.5 62 Q148 59.3 149.6 56.7 Q150.3 54 151 51.2 Q151 48.6 150.8 46 Q150.3 43.2 149.6 40.4 Q148 38.1 146.3 35.7 Q144.3 33.3 142.2 31 Q139.5 28.8 136.8 26.9 Q133.6 25 130.1 23.3 Q126.3 21.8 122.6 20.1Z\" fill=\"#EE6FA8\"/><path d=\"M124.4 74.9 Q125.5 69.8 128.1 65.9 L128.9 72.2 L133.4 75.7 Q129.1 76.2 124.4 74.9Z\" fill=\"#EE6FA8\" stroke=\"#8E2A5C\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><g opacity=\".7\"><path d=\"M136 28 Q140.5 32.7 142.8 34.8 Q145 36.8 145.9 38.8 Q146.7 40.8 147.6 43.7 Q148.4 46.5 148.1 48.9 Q147.8 51.3 147.1 53.3 Q146.4 55.3 145.1 57.4 Q143.7 59.6 141.1 61.4 Q138.5 63.2 135.9 65 Q133.4 66.9 129.8 68.6 L126.1 70.3\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M135.3 29 Q141.1 32 142.9 34.7 Q144.8 37.4 146.1 39.7 Q147.4 42 147.5 44.4 Q147.5 46.8 148 49 Q148.5 51.3 147.1 53.2 Q145.7 55.2 144.4 57.6 Q143.2 60.1 140.8 61.7 Q138.3 63.2 135.7 65 Q133.1 66.7 130.2 68.1 L127.2 69.5\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.4\" opacity=\".5\" stroke-linecap=\"round\"/></g><path d=\"M122.2 20.9 Q125.9 22.7 129.6 24.4 Q132.9 26.2 136 28 Q138.6 30.1 140.9 32.4 Q142.8 34.5 144.6 36.9 Q146 39.2 147.2 41.2 Q147.3 43.8 147.8 46.3 Q147.6 48.4 147.6 50.7 Q146.7 52.9 146 54.9 Q144.4 57 143.1 59.2 Q140.9 61.3 138.8 63.3 Q136 65.1 133.3 66.8 Q129.9 68.5 126.5 70.1 Q128 72.8 129.3 75.4 Q132.6 73.5 136.3 71.5 Q139 69.3 142 67.1 Q144.4 64.4 146.5 62 Q148 59.3 149.6 56.7 Q150.3 54 151 51.2 Q151 48.6 150.8 46 Q150.3 43.2 149.6 40.4 Q148 38.1 146.3 35.7 Q144.3 33.3 142.2 31 Q139.5 28.8 136.8 26.9 Q133.6 25 130.1 23.3 Q126.3 21.8 122.6 20.1Z\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\".6\" opacity=\".55\"/></g><g class=\"lidarrow lidarrow-l\"><path d=\"M36.8 74.8 Q33.2 73.2 29.4 71.7 Q26.1 69.3 23 67.3 Q20.5 65.3 18.2 63.3 Q16.3 61.1 14.2 58.7 Q13.1 56.5 11.9 54.2 Q11.5 51.7 11.3 49.3 Q11.3 47.1 11.5 44.8 Q12.2 42.8 12.9 40.7 Q14.5 38.5 16.1 36.3 Q18.1 34.3 20.2 32.5 Q23 30.6 25.6 28.6 Q29 27.3 32.3 25.7 Q31 22.8 29.5 20.2 Q26.1 22.2 22.7 23.9 Q19.8 26.3 16.9 28.7 Q14.9 31 12.7 33.5 Q11.1 36.4 9.3 39 Q8.6 41.6 8 44.3 Q8.1 47.1 8.4 49.7 Q8.8 52.4 9.5 55 Q10.8 57.5 12.5 59.9 Q14.7 62.4 16.9 64.7 Q19.4 66.5 22 68.4 Q25.4 70.6 28.8 72.7 Q32.6 74 36.3 75.7Z\" fill=\"#EE6FA8\"/><path d=\"M34.3 20.9 Q33.2 25.9 30.7 29.9 L29.9 23.6 L25.3 20.1 Q29.6 19.6 34.3 20.9Z\" fill=\"#EE6FA8\" stroke=\"#8E2A5C\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><g opacity=\".7\"><path d=\"M22.5 66.9 Q18.5 63.9 16.6 61.1 Q14.6 58.3 13.4 56.3 Q12.1 54.2 11.6 51.6 Q11.1 48.9 11.3 46.7 Q11.5 44.6 12.3 42.7 Q13.1 40.8 14.3 38.5 Q15.5 36.3 17.8 34.2 Q20 32.1 22.6 30.4 Q25.1 28.6 28.5 27.3 L31.8 25.9\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M22.7 67.2 Q17.2 63.3 15.3 61.1 Q13.4 58.9 13 56.4 Q12.6 53.9 11.9 51.4 Q11.1 48.9 11.1 46.6 Q11.2 44.3 12.2 42.1 Q13.3 40 14.6 37.7 Q16 35.3 17.8 33.5 Q19.5 31.7 22.9 29.7 Q26.3 27.6 29.4 26.9 L32.5 26.2\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\"0.4\" opacity=\".5\" stroke-linecap=\"round\"/></g><path d=\"M36.8 74.8 Q33.2 73.2 29.4 71.7 Q26.1 69.3 23 67.3 Q20.5 65.3 18.2 63.3 Q16.3 61.1 14.2 58.7 Q13.1 56.5 11.9 54.2 Q11.5 51.7 11.3 49.3 Q11.3 47.1 11.5 44.8 Q12.2 42.8 12.9 40.7 Q14.5 38.5 16.1 36.3 Q18.1 34.3 20.2 32.5 Q23 30.6 25.6 28.6 Q29 27.3 32.3 25.7 Q31 22.8 29.5 20.2 Q26.1 22.2 22.7 23.9 Q19.8 26.3 16.9 28.7 Q14.9 31 12.7 33.5 Q11.1 36.4 9.3 39 Q8.6 41.6 8 44.3 Q8.1 47.1 8.4 49.7 Q8.8 52.4 9.5 55 Q10.8 57.5 12.5 59.9 Q14.7 62.4 16.9 64.7 Q19.4 66.5 22 68.4 Q25.4 70.6 28.8 72.7 Q32.6 74 36.3 75.7Z\" fill=\"none\" stroke=\"#8E2A5C\" stroke-width=\".6\" opacity=\".55\"/></g></svg>";
-begin(); if (THERA) { $('home').innerHTML = THERA_LID; $('mC').hidden = true; setMode('strings'); } else { $('mC').hidden = $('mS').hidden = $('mT').hidden = true; document.querySelector('#drawer .rule').hidden = true; setMode('conduct', true); }   // (16:51: "the harp and the theremin. Let's just call it Theraharp") two jars, one page: Maestro's opens the orchestra, Theraharp the two instruments
+begin(); if (THERA) { $('home').innerHTML = THERA_LID; $('mC').hidden = $('mS').hidden = $('mT').hidden = true; document.querySelector('#drawer .rule').hidden = true; setMode('strings'); } else { $('mC').hidden = $('mS').hidden = $('mT').hidden = true; document.querySelector('#drawer .rule').hidden = true; setMode('conduct', true); }   // (16:51: "the harp and the theremin. Let's just call it Theraharp") two jars, one page: Maestro's opens the orchestra, Theraharp the two instruments
 //         // (Henry, Dec 30: "we'll move the Maestro to the first mode… harp and theremin will be kind of satellite modes") the first touch starts the orchestra
 // (the hand reader is 22 MB: it is fetched only when someone presses the camera button, never for touch players)
 </script>

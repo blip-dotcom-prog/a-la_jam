@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>the jar</title>
+<!-- (Henry, Dec 30: "the real jar goes into Maestro"; "how do we get our jam mode working so we can send that off with videos and like the rest of the app?")
+     The app's own jar sheet (src/mobile/jarsheet.js, packed by esbuild as jarsheet.mjs) with the app's own styles (jar.css is web/mobile.css, copied),
+     in a frame of its own so neither page's styles touch the other. maestro.html lays this over itself and hands it the last 30 seconds.
+     A jar kept here goes on the same pantry shelf as the piano's (IndexedDB, this phone only). It carries wash colours, as an Abyss jar does,
+     so the app gives it a still picture for its film and never tries to play it back as a piano jam. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Londrina+Solid:wght@300;400;900&family=Lexend:wght@300;400;600&display=swap">
+<link rel="stylesheet" href="jar.css">
+<style>html,body{background:transparent!important}</style>
+</head>
+<body>
+<div id="app" class="m"></div>
+<script type="module">
+import { mountJarSheet, setWashSource } from './jarsheet.mjs';
+const app = document.getElementById('app'), fit = () => app.classList.toggle('portrait', innerHeight > innerWidth); fit(); addEventListener('resize', fit);
+const ac = new (window.AudioContext || window.webkitAudioContext)();
+setWashSource(() => ['#F49AC2', '#9C7BE6', '#7A2E86', '#DB5E98', '#C7B3F5']);
+const tell = m => { try { parent.postMessage({ maestroJar: m }, location.origin); } catch (e) {} };
+const jar = mountJarSheet({ app, audio: { ctx: ac }, song: () => ({ id: 'onion' }), bpm: () => 104, feel: () => ({ still: true }), onClose: () => tell('closed') });
+window.maestroJar = {
+  waiting() { try { ac.resume(); } catch (e) {} jar.openWaiting(); },
+  take(t) { return t ? jar.openTake(t) : jar.noTake(); },
+  pantry() { try { ac.resume(); } catch (e) {} jar.openPantry(); },
+  get mode() { return jar.el.dataset.mode || ''; }, get shown() { return !jar.el.hidden; } };
+tell('ready');
+</script>
+</body>
+</html>
