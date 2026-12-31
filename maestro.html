@@ -943,7 +943,7 @@ const PART5 = {
     if (n >= 4 && h >= 4 && s % 8 === 0) mallet(c, t, a - 12, 0.7);
     if (n >= 2 && s === 0 && bar % 2 === 0) timp(c, t, near(ch[0], 45), 0.4);                                           // one soft stroke marks each new chord
   } };
-const P5 = { name: 'Gallop', step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, violas: 2, cellos: 2, basses: 2 } };
+const P5 = { name: 'The Gallop'   /* (Dec 31, 10:54: "I guess for now we'll call it the gallop") */, step: 60 / 104 / 4, ch: CH5, tune: Array(16).fill([[0, 74, 4]]), part: PART5, bars: 16, lead: () => ['woodwinds'], scale: () => [2, 4, 6, 7, 9, 11, 1], names: { timpani: 'mallets' }, start: { timpani: 1, violas: 2, cellos: 2, basses: 2 } };
 /* Le Canon: ours (Henry, Dec 30, 12:23: "rewrite Pachelbel's canon, and we'll just call it Le Canon… so many people have heard it at weddings nonstop").
    The same idea, none of his notes: eight bass notes going round, in E minor this time, and four phrases written to fit over them, one waiting in each section.
    Two bars, so everything comes round every eight beats: bring a line in, take one out, like a DJ with a record. Held at 4 or 5 a section moves on to its busier phrase. */
@@ -1109,7 +1109,7 @@ function pocketDraw() {
   ctx.globalAlpha = 0.7; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(mid, t.y - 7); ctx.lineTo(mid, t.y + 7); ctx.stroke();
   ctx.globalAlpha = 1; ctx.fillStyle = '#9C7BE6'; ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(kx, t.y, 13, 12, 0, 0, 7); ctx.fill(); ctx.stroke();
   ctx.restore();
-  if (side) { label('tight', t.x0 - 28, t.y + 1, 16, '#C7B3F5', 0.75); label('loose', t.x1 + 30, t.y + 1, 16, '#C7B3F5', 0.75); } else { label('tight', t.x0 + 16, t.y + 21, 16, '#C7B3F5', 0.75); label('loose', t.x1 - 10, t.y + 21, 16, '#C7B3F5', 0.75); }
+  if (side) { /* (Henry, Dec 31, 10:54: "let's not call it tight or loose… it's orchestral") straight and swung */ label('straight', t.x0 - 36, t.y + 1, 16, '#C7B3F5', 0.75); label('swung', t.x1 + 32, t.y + 1, 16, '#C7B3F5', 0.75); } else { label('straight', t.x0 + 24, t.y + 21, 16, '#C7B3F5', 0.75); label('swung', t.x1 - 14, t.y + 21, 16, '#C7B3F5', 0.75); }
 }
 const tempoGeo = () => W < H ? (camOn ? { x0: 128, x1: W - 34, y: H - 112 } : { x0: 40, x1: W / 2 - 18, y: H - 122 }) : (camOn ? { x0: W / 2 - 220, x1: W / 2 + 220, y: H - 60 } : { x0: W / 2 - 200, x1: W / 2 - 70, y: H - 60 });   /* (19:09: "make sure we're not crowding the lower line at the center of the screen horizontally": the iPhone's own bar lives there) the tempo and its words sit higher */
 const tempoPos = () => Math.log(oTempoAim / TLO) / Math.log(TSPAN);
