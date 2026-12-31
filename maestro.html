@@ -177,6 +177,8 @@ const LMIN = 0.12, LMAX = 0.95;          // string length, as a share of the sho
 const MAXS = 12;                         // most strings in the air at once
 const freqOf = n => 440 * Math.pow(2, (BASE + 12 * Math.floor(n / 5) + SEMIS[n % 5] - 69) / 12);
 const nameOf = n => NAMES[n % 5] + (2 + Math.floor(n / 5));
+/* (Henry, Dec 30, 18:30: "make it so that the harp goes higher when your finger goes up the screen and lower when your finger goes down the screen towards where you talk into the phone") a string's note is where it sits: its middle, high on the screen is a high note, down by the bottom is a low one. (Before: its length.) */
+const noteAt = y => { const yT = Math.max(H * 0.1, 74) + H * 0.085, yB = H - Math.max(84, H * 0.075); return Math.round(3 + clamp((yB - y) / (yB - yT), 0, 1) * 15); };
 const noteFor = len => Math.round((1 - clamp((len / M - LMIN) / (LMAX - LMIN), 0, 1)) * (NOTES - 1)); // longer = lower
 
 let W = 1, H = 1, M = 1, dpr = 1;
@@ -1352,7 +1354,7 @@ const mk = (ax, ay, bx, by, note, now) => ({ ax, ay, bx, by, note, armAt: now + 
 function commit(d, now) {
   const len = Math.hypot(d.bx - d.ax, d.by - d.ay);
   if (len < LMIN * M * 0.7) return;       // too short to be a string
-  const s = mk(d.ax / W, d.ay / H, d.bx / W, d.by / H, noteFor(len), now);
+  const s = mk(d.ax / W, d.ay / H, d.bx / W, d.by / H, noteAt((d.ay + d.by) / 2), now);
   strings.push(s);
   if (strings.length > MAXS) hush(strings.shift(), 0.08);
   pluck(s, 0.3, d.who || 'R', now); s.played = false;   // it twangs softly as you let go
@@ -1755,7 +1757,7 @@ function draw(now) {
     // (Henry, Dec 30, 11:49: "have the note names only show up when you draw. Once the notes are up on the screen, let's just have them play")
   }
   if (draft) {
-    const len = Math.hypot(draft.bx - draft.ax, draft.by - draft.ay), ok = len >= LMIN * M * 0.7, n = noteFor(len);
+    const len = Math.hypot(draft.bx - draft.ax, draft.by - draft.ay), ok = len >= LMIN * M * 0.7, n = noteAt((draft.ay + draft.by) / 2);
     drawString(draft.ax, draft.ay, draft.bx, draft.by, n, now, null);
     if (ok) label(nameOf(n), (draft.ax + draft.bx) / 2, (draft.ay + draft.by) / 2 - 26, 34, COL.L);
   }
