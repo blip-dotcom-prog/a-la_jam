@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#4B2759">
+<title>Maestro: a card</title>
+<!-- the app's two hands, loaded the way its pages load them (public/maestro.html). If they don't come, the card's words are
+     drawn stroke by stroke instead (FALLBACK below), so the picture never shows a default font. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Londrina+Solid&display=swap" rel="stylesheet">
+<style>
+:root{--hand:"Caveat","Bradley Hand","Segoe Print",cursive}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#4B2759;color:#F7E9D7;font-family:var(--hand);
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#page{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+  padding:max(8px,env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,111,168,.2),transparent 55%,rgba(10,0,20,.24) 100%)}
+/* the card itself: 1200 x 1500, shown as big as the screen takes. What's in this box is the picture, and nothing else is. */
+#scene{position:relative;flex:none;aspect-ratio:4/5;width:min(100vw,calc((100dvh - 150px)*.8));touch-action:none}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* the tools sit under the card, at its two corners: nothing in the bottom-centre strip */
+#tools{flex:none;width:min(100vw,calc((100dvh - 150px)*.8));display:flex;justify-content:space-between;align-items:flex-start;padding:10px 18px 0}
+#tools .l{display:flex;gap:10px}
+button.t{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;margin:0;width:64px;height:64px;line-height:0;color:inherit;touch-action:manipulation}
+button.t svg{width:100%;height:100%;display:block;pointer-events:none}
+button.t:active{transform:translate(1px,2px) scale(.96)}
+button.t[disabled]{opacity:.35}
+#send{width:76px;height:76px}
+@media (orientation:landscape){
+  #page{flex-direction:row;justify-content:center;align-items:center;padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
+  #scene{width:auto;height:min(100dvh,125vw - 200px)}
+  #tools{width:auto;height:min(100dvh,125vw - 200px);flex-direction:column;justify-content:space-between;align-items:center;padding:14px 0 14px 18px}
+  #tools .l{flex-direction:column}
+}
+/* the other way to send (no share sheet for pictures on this phone or browser): the picture to keep, and the link */
+#keep{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(30,10,40,.94);padding:max(14px,env(safe-area-inset-top)) 14px 90px;touch-action:manipulation}
+#keep.on{display:flex}
+#keep img{max-width:min(86vw,64dvh*.8);max-height:60dvh;border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;border:3px solid #1A0820;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}
+#keep p{margin:0;font-size:24px;font-weight:700;text-align:center}
+#keep .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+#keep a,#keep button{font:700 24px var(--hand);color:#2A1233;background:#F49AC2;border:2.5px solid #1A0820;border-radius:18px 10px 20px 9px / 9px 20px 10px 18px;padding:8px 18px 10px;min-height:48px;text-decoration:none;display:inline-flex;align-items:center}
+#keep #klink{background:#C7B3F5}
+#keep #kx{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;width:52px;height:52px;padding:0;background:none;border:0}
+#keep #kurl{font-size:18px;font-weight:500;opacity:.85;-webkit-user-select:all;user-select:all;word-break:break-all;max-width:90vw}
+</style>
+</head>
+<body>
+<div id="page">
+  <div id="scene" role="img" aria-label="a jar of jam; the mouse writes a name on its label with his baton">
+    <canvas id="back" width="1200" height="1500"></canvas>
+    <canvas id="ink" width="1200" height="1500"></canvas>
+    <canvas id="mouse" width="1200" height="1500"></canvas>
+  </div>
+  <div id="tools">
+    <div class="l"><button class="t" id="undo" type="button" aria-label="take back the last stroke" disabled></button><button class="t" id="clear" type="button" aria-label="wipe the label" disabled></button></div>
+    <button class="t" id="send" type="button" aria-label="send the card"></button>
+  </div>
+</div>
+<div id="keep" role="dialog" aria-label="keep the picture, send the link">
+  <button id="kx" type="button" aria-label="back to the card"></button>
+  <img id="kimg" alt="the card">
+  <p id="kword">hold the picture to save it</p>
+  <div class="row"><a id="ksave" download="maestro-card.jpg">save the picture</a><button id="klink" type="button">send the link</button></div>
+  <p id="kurl"></p>
+</div>
+<script type="module">
+// The card Henry sends with the piece. His words (Dec 31):
+//   "we'll need a screenshot for how we send it out. We'll need a screenshot where I can write people's names. And it'll
+//   just be a jar of jam with the mouse writing their name on it with a baton. You know, so I'll write it with my finger,
+//   but then when we send it, it'll be a screenshot of whatever I've written with the mouse using his baton, like he's
+//   writing it in the moment and just finishing."
+// The mouse is the app's own (kit.mjs is src/view/rat packed by esbuild: see src/kit-entry.js), drawn whole each time his
+// arm moves: his feet and body stay put, his front arm is the rubber hose (the app's reachF and hose), and the olive on
+// his skewer is the nib. The jar is the app's jam jar (src/mobile/art.js jarSVG: its shape and colours), drawn big in the
+// same line as the link cards (tools/maestro-cards.mjs).
+import { drawRat, ratShoulder, OUTFITS, drawProp, pen, tube, rng, wobPath, circ, scrawl, blobSVG, rubberSVG, sendSVG, PENS } from './kit.mjs';
+
+// (Henry, Dec 31, 10:58: "Sorry, let's change the name to Maestro." Before that: "for now we'll call it the gallop.")
+const NAME = 'Maestro', HOUSE = 'à la jam';
+const LINK = 'https://blip-dotcom-prog.github.io/a-la_jam/maestro.html';
+const W = 1200, H = 1500, FLOOR = 1412;
+const LABEL = { x: 112, y: 742, w: 628, h: 352 };                 // the blank label: where the name goes
+const PAD = 16;                                                   // the pen keeps this far inside the paper's edge
+const INKW = 15;                                                  // the pen, in card pixels (about 5 on the phone)
+const PENCOL = PENS.purple;                                       // the jar sheet's purple marker
+const RAT = { x: 1058, y: FLOOR + 4, height: 930, facing: 'left', outfit: OUTFITS.k1, seed: 7 };   // (OUTFITS.k1 itself, not its name: his beret, as on the link card, not the season's Santa hat)
+const S = RAT.height / 140, STICK = 1.5, NIB = (26 * STICK + 5.6 + 1.7) * S;   // wrist to the far side of the olive's pimento: where the ink comes out
+const $ = id => document.getElementById(id);
+const back = $('back').getContext('2d'), inkC = $('ink').getContext('2d'), ratC = $('mouse').getContext('2d');
+
+// ---------- the line (as tools/maestro-cards.mjs: gone over twice, the second pass lighter and a hair off) ----------
+const line = (c, R, pts, col, w, a = 1, j = 2.4) => { for (const [off, al, lw] of [[0, a, w], [1.6, a * .45, w * .55]]) { c.strokeStyle = col; c.globalAlpha = al; c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => { const jx = x + (R() - .5) * j + off, jy = y + (R() - .5) * j + off; i ? c.lineTo(jx, jy) : c.moveTo(jx, jy); }); c.stroke(); } c.globalAlpha = 1; };
+const seg = (ax, ay, bx, by, n = 14) => Array.from({ length: n + 1 }, (_, i) => [ax + (bx - ax) * i / n, ay + (by - ay) * i / n]);
+const P2 = (pts, R, j) => new Path2D(wobPath(pts, R, j));
+const dense = (P, step = 60) => { const o = []; P.forEach((a, i) => { const b = P[(i + 1) % P.length], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }); return o; };
+const hatchIn = (c, R, clip, x0, y0, x1, y1, col, gap, a, w = 3) => { c.save(); c.clip(clip); for (let x = x0 - (y1 - y0); x < x1 + (y1 - y0); x += gap * (.75 + R() * .5)) line(c, R, seg(x, y0, x - (y1 - y0) * .78, y1, 5), col, w * (.6 + R() * .7), a * (.55 + R() * .45)); c.restore(); };
+// a quiet curve through points
+const through = (c, p) => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); if (p.length < 3) { const l = p[p.length - 1]; c.lineTo(l[0] + .01, l[1] + .01); return; } for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); const l = p[p.length - 1]; c.lineTo(l[0], l[1]); };
+
+// ---------- the words on the card ----------
+// With the app's fonts: Londrina Solid for the title, Caveat for the handwriting, each letter turned and lifted by hand.
+// Without them (no network the first time): the same words drawn as pen strokes, so there is never a default font.
+const FALLBACK = {   // x 0..1 of the letter's width, y 0 the top of a tall letter, 1 the line it sits on; [width, ...strokes]
+  M: [.98, [[.02, 1], [.08, 0], [.47, .72], [.86, 0], [.94, 1]]],
+  a: [.76, [[.6, .52], [.36, .42], [.1, .58], [.06, .84], [.26, 1], [.5, .9], [.62, .5], [.62, .84], [.74, 1]]],
+  e: [.7, [[.08, .72], [.6, .7], [.58, .5], [.35, .42], [.1, .58], [.06, .82], [.28, 1], [.62, .92]]],
+  s: [.62, [[.55, .5], [.3, .42], [.1, .55], [.3, .7], [.52, .82], [.35, 1], [.05, .92]]],
+  t: [.62, [[.3, .1], [.28, .85], [.42, 1], [.6, .95]], [[.02, .45], [.3, .43], [.58, .42]]],
+  r: [.58, [[.1, .45], [.11, .7], [.12, 1]], [[.12, .64], [.3, .45], [.55, .47]]],
+  o: [.68, [[.35, .42], [.1, .55], [.06, .82], [.3, 1], [.56, .88], [.6, .6], [.35, .42], [.2, .47]]],
+  l: [.42, [[.15, 0], [.13, .85], [.28, 1], [.4, .97]]],
+  j: [.46, [[.3, .45], [.3, 1.22], [.15, 1.4], [-.05, 1.33]], [[.29, .2], [.31, .22], [.32, .25]]],
+  m: [.9, [[.06, .45], [.07, .7], [.08, 1]], [[.08, .62], [.25, .44], [.4, .55], [.41, 1]], [[.41, .62], [.58, .44], [.74, .55], [.76, 1]]],
+  'à': [.76, [[.6, .52], [.36, .42], [.1, .58], [.06, .84], [.26, 1], [.5, .9], [.62, .5], [.62, .84], [.74, 1]], [[.2, .1], [.31, .2], [.42, .3]]],
+  ' ': [.4]
+};
+// (document.fonts.check says yes to a font it has never heard of, so ask for the loaded face itself)
+const hasFont = f => { try { const fam = /"([^"]+)"/.exec(f)[1]; return [...document.fonts].some(x => x.family.replace(/["']/g, '') === fam && x.status === 'loaded') && document.fonts.check(f); } catch (e) { return false; } };
+function word(c, text, cx, base, size, { font, col, seed, lw }) {
+  const R = rng(seed);
+  if (font && hasFont(`${font.replace('SIZE', size)}`)) {
+    c.save(); c.font = font.replace('SIZE', size); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
+    const ws = [...text].map(ch => c.measureText(ch === 'à' ? 'a' : ch).width * 1.04), tot = ws.reduce((a, b) => a + b, 0); let x = cx - tot / 2;
+    [...text].forEach((ch0, i) => { const ch = ch0 === 'à' ? 'a' : ch0, dx = (R() - .5) * size * .03, dy = (R() - .5) * size * .09, rt = (R() - .5) * .14;
+      c.save(); c.translate(x + ws[i] / 2 + dx, base + dy); c.rotate(rt);
+      c.strokeStyle = '#1A0820'; c.lineWidth = size * .1; c.strokeText(ch, -ws[i] / 2, 0);          // the ink round it
+      c.fillStyle = col; c.fillText(ch, -ws[i] / 2, 0);
+      c.globalAlpha = .45; c.lineWidth = size * .025; c.strokeText(ch, -ws[i] / 2 + size * .02, size * .02);
+      if (ch0 === 'à') { c.globalAlpha = 1; for (const [cl, w] of [['#1A0820', size * .17], [col, size * .085]]) { c.strokeStyle = cl; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(-ws[i] * .28, -size * .66); c.lineTo(ws[i] * .12, -size * .52); c.stroke(); } }   // (the grave by hand: a font's subset may not have it)
+      c.restore();   // gone over again, a hair off
+      x += ws[i]; });
+    c.restore(); return 'font';
+  }
+  const gs = [...text].map(ch => FALLBACK[ch] || FALLBACK[' ']), k = size * .74, gap = size * .08, tot = gs.reduce((a, g) => a + g[0] * k + gap, -gap); let x = cx - tot / 2;
+  for (const g of gs) { const dy = (R() - .5) * size * .07, sk = (R() - .5) * .1;
+    for (const st of g.slice(1)) { const pts = st.map(([u, v]) => [x + u * k + (1 - v) * k * sk, base - (1 - v) * k + dy]);
+      for (const [o, col2, w, a] of [[0, '#1A0820', lw * 1.9, .9], [0, col, lw, 1], [lw * .2, col, lw * .45, .5]]) { c.save(); c.translate(o, o); c.strokeStyle = col2; c.globalAlpha = a; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; through(c, pts.map(([px, py]) => [px + (R() - .5) * lw * .2, py + (R() - .5) * lw * .2])); c.stroke(); c.restore(); } }
+    x += g[0] * k + gap; }
+  return 'drawn';
+}
+
+// ---------- the jar, the label, the floor (drawn once) ----------
+// The app's jam jar (src/mobile/art.js jarSVG): its body, its gold lid, its pale glass and the jam in it, at card size.
+const JX = u => 36 + (u - 18) * 12.75, JY = v => 372 + (v - 12) * 12.4, J = pts => pts.map(([u, v]) => [JX(u), JY(v)]);
+const BODY = [[22, 30], [50, 28], [78, 30], [82, 60], [78, 92], [50, 95], [22, 92], [18, 60]], LID = [[24, 14], [50, 12], [76, 14], [77, 27], [50, 29], [23, 27]];
+let lettering = '';
+function paintBack() {
+  const c = back, R = rng(27);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4A2458'); g.addColorStop(1, '#2A1636'); c.fillStyle = g; c.fillRect(0, 0, W, H);   // the link cards' plum
+  for (let k = 0; k < 2; k++) line(c, R, Array.from({ length: 50 }, (_, i) => { const a = i / 49 * Math.PI * 1.25 + 3.3 + k * .35, rr = 430 + k * 120 + i * 2; return [470 + Math.cos(a) * rr * 1.25, 800 + Math.sin(a) * rr * .95]; }), k ? '#F49AC2' : '#C7B3F5', 4, .22);   // the music going round, as on the Maestro card
+  { const sh = new Path2D(); sh.ellipse(600, FLOOR + 6, 590, 46, 0, 0, 7); hatchIn(c, R, sh, 0, FLOOR - 44, W, FLOOR + 56, '#1A0820', 13, .5, 3.2); }   // the floor's shade
+  const body = J(BODY), lid = J(LID), bp = P2(body, R, 0), twice = (pts, col, w, j = 2) => { c.lineJoin = c.lineCap = 'round'; c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = 1; c.stroke(P2(pts, R, j)); c.lineWidth = w * .45; c.globalAlpha = .5; c.stroke(P2(pts, R, j * 2.4)); c.globalAlpha = 1; };
+  c.save(); c.translate(12, 14); c.fillStyle = '#1a0820'; c.globalAlpha = .4; c.fill(bp); c.restore();
+  c.fillStyle = '#E7C3DD'; c.globalAlpha = .82; c.fill(bp); c.globalAlpha = 1;                                                                              // the glass
+  c.save(); c.clip(bp); c.fillStyle = '#7A2370'; c.fill(P2(dense([[-20, JY(43)], [300, JY(41.2)], [620, JY(43.4)], [940, JY(41.6)], [940, 1500], [-20, 1500]], 80), R, 5)); c.restore();   // the jam
+  c.save(); c.clip(bp); hatchIn(c, R, (() => { const p = new Path2D(); p.rect(0, JY(44), W, 900); return p; })(), 20, JY(44), 880, JY(96), '#4A0F2A', 19, .55, 3.4); c.restore();
+  c.save(); c.clip(bp); line(c, R, [[JX(22.4), JY(40)], [JX(21.2), JY(60)], [JX(22.6), JY(82)]], '#FBE3EE', 15, .75, 3); c.restore();                                                         // the glass's shine
+  twice(body, '#1A0820', 7.5);
+  const lp = P2(lid, R, 0); c.fillStyle = '#E0A12E'; c.fill(lp); hatchIn(c, R, lp, JX(22), JY(11), JX(78), JY(30), '#9A6614', 15, .5, 2.6); twice(lid, '#1A0820', 7);
+  line(c, R, seg(JX(24.5), JY(20.5), JX(75.5), JY(20), 8), '#1A0820', 3.4, .6);
+  // the blank label: cream paper (labels.js), our wobbly outline, a breath of pencil at its foot
+  const L = LABEL, lb = dense([[L.x - 22, L.y - 20], [L.x + L.w + 20, L.y - 26], [L.x + L.w + 26, L.y + L.h + 18], [L.x - 18, L.y + L.h + 24]], 90), lpth = P2(lb, R, 2.5);
+  c.save(); c.translate(7, 9); c.fillStyle = '#1a0820'; c.globalAlpha = .35; c.fill(lpth); c.restore();
+  c.fillStyle = '#FFF9EC'; c.fill(lpth);
+  hatchIn(c, R, lpth, L.x - 30, L.y + L.h - 34, L.x + L.w + 30, L.y + L.h + 30, '#C9A7C6', 15, .5, 2.4);
+  twice(lb, '#3B0F38', 5.5, 2.5);
+  // the words: small, in the hand
+  const a = word(c, NAME, 470, 246, 172, { font: '400 SIZEpx "Londrina Solid"', col: '#F7C9DD', seed: 61, lw: 15 });
+  const b = word(c, HOUSE, 196, FLOOR + 62, 60, { font: '700 SIZEpx "Caveat"', col: '#E3C3DE', seed: 67, lw: 6 });
+  lettering = a + '/' + b;
+}
+
+// ---------- the name: Henry's finger, the app's purple marker ----------
+const strokes = [];          // each a list of [x, y] in card pixels
+let live = null;             // the stroke being written
+function paintInk() {
+  const c = inkC; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  for (const s of live ? [...strokes, live] : strokes) { const R = rng(s.length * 13 + Math.round(s[0][0] * 7));
+    c.strokeStyle = PENCOL; c.lineCap = c.lineJoin = 'round'; c.globalAlpha = 1; c.lineWidth = INKW; through(c, s); c.stroke();
+    c.save(); c.translate(1.6 + R(), 1.6 + R()); c.globalAlpha = .4; c.lineWidth = INKW * .5; through(c, s); c.stroke(); c.restore(); }   // twice over
+  c.globalAlpha = 1;
+}
+const lastPoint = () => { const s = live || strokes[strokes.length - 1]; return s ? s[s.length - 1] : null; };
+
+// ---------- the mouse ----------
+// Waiting: baton raised, looking at the label (the Maestro link card's arm, the other way round).
+// Writing: his feet stay put, his front arm reaches so the olive's tip is on the pen (two bones, the elbow hanging; past
+// his reach the arm stretches, the app's rubber hose, and he leans in a little).
+let tipNow = null, ratMs = 0, ratFull = false;
+const TAIL = [[0, 0], [-7, 5], [-12, -4], [-11, -19], [-5, -29], [-8, -38]];   // his tail up behind him, inside the card's edge
+function solve(tp) {
+  const fx = -1, toL = p => [(p[0] - RAT.x) / (fx * S), (p[1] - RAT.y) / S];
+  let lean = .03, out = null;
+  for (let pass = 0; pass < 3; pass++) {
+    const sh = ratShoulder({ ...RAT, poseTweak: { lean } });
+    // the skewer held like a pen: slanted from up by his cheek down to the paper, steeper as the pen comes near him
+    const hx = sh[0] + 40, hy = sh[1] - 60, dl = Math.hypot(tp[0] - hx, tp[1] - hy) || 1, d = [(tp[0] - hx) / dl, (tp[1] - hy) / dl];
+    const wr = [tp[0] - d[0] * NIB, tp[1] - d[1] * NIB], a = toL(sh), b = toL(wr), dx = b[0] - a[0], dy = b[1] - a[1], D = Math.max(.01, Math.hypot(dx, dy));
+    const k = Math.max(1, D / (36.72 * .985)), l1 = 18 * k, l2 = 18.72 * k, phi = Math.atan2(dx, dy);
+    const al = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))));
+    const opt = [phi + al, phi - al].map(a0 => { const el = [a[0] + Math.sin(a0) * l1, a[1] + Math.cos(a0) * l1]; return { a0, el, a1: Math.atan2(b[0] - el[0], b[1] - el[1]) }; }).sort((p, q) => q.el[1] - p.el[1])[0];   // the elbow that hangs
+    out = { lean, k, armF: [opt.a0, opt.a1, 'hold'], ang: Math.atan2(d[0], -d[1]), el: [RAT.x + fx * opt.el[0] * S, RAT.y + opt.el[1] * S] };
+    const want = .03 + Math.max(0, Math.min(.34, (k - 1.25) * .3)); if (Math.abs(want - lean) < .004) break; lean = want;
+  }
+  return out;
+}
+// While the finger is down he is drawn at half size and shown doubled (about 6 ms instead of 45: a cool phone, a pen that
+// keeps up); the moment it lifts he is drawn in full, so the picture is always the full drawing.
+let half = null;
+function paintRat(fast = false) {
+  const t0 = performance.now(), tp = lastPoint(), z = fast ? .5 : 1;
+  if (fast && !half) { half = document.createElement('canvas'); half.width = W / 2; half.height = H / 2; }
+  const c = fast ? half.getContext('2d') : ratC;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  let o, ang, q = null;
+  if (tp) { q = solve(tp); o = { ...RAT, pose: 'stand', look: 'thing', tilt: .1, hose: Math.min(1, .35 + (q.k - 1) * .5), poseTweak: { lean: q.lean, tilt: .12, armF: q.armF, reachF: q.k, armB: [-.35, -.1], tail: TAIL } }; ang = q.ang; }
+  else { o = { ...RAT, pose: 'stand', look: 'thing', poseTweak: { tilt: .06, armF: [1.25, 2.3, 'hold'], armB: [-.5, -.2], tail: TAIL } }; ang = -1.2; }
+  const at = drawRat(c, { ...o, x: RAT.x * z, y: RAT.y * z, height: RAT.height * z });
+  const K = pen(c, { lw: Math.max(1.1, Math.min(3, RAT.height * z / 85)), seed: 7, ink: '#2A1A30' });
+  // (his sleeve stops short of his wrist, as it does in the app; when the arm stretches, the sleeve rides up and the wrist shows: the same fur, the same pencil)
+  if (q && q.k > 1.12) { const w = at.pawFront, e = [q.el[0] * z, q.el[1] * z], L = t => [e[0] + (w[0] - e[0]) * t, e[1] + (w[1] - e[1]) * t], u = Math.hypot(w[0] - e[0], w[1] - e[1]), t1 = Math.max(.87, 1 - 3.2 * S * z / u);
+    K.shape(tube([L(.8), L((.8 + t1) / 2), L(t1)], [3.5 * S * z, 3.4 * S * z, 3.3 * S * z]), '#B9B0B3', { deep: '#6E6268' }); }
+  drawProp(K, 'olive', { s: S * z }, { at: at.pawFront, ang, stick: STICK });   // (the conductor: an olive skewer for a baton, rat.js)
+  if (fast) { ratC.setTransform(1, 0, 0, 1, 0, 0); ratC.clearRect(0, 0, W, H); ratC.drawImage(half, 0, 0, W, H); }
+  tipNow = [at.pawFront[0] / z + Math.sin(ang) * NIB, at.pawFront[1] / z - Math.cos(ang) * NIB]; ratFull = !fast;
+  ratMs = performance.now() - t0;
+}
+
+// ---------- drawing when something changed (nothing runs while the card is still: a cool phone) ----------
+let dirtyInk = false, dirtyRat = false, raf = 0;
+function frame() { raf = 0; if (dirtyInk) { dirtyInk = false; paintInk(); } if (dirtyRat) { dirtyRat = false; paintRat(!!live); } }
+const touch = (ink = true, rat = true) => { dirtyInk ||= ink; dirtyRat ||= rat; if (!raf) raf = requestAnimationFrame(frame); };
+const now = () => { if (raf) cancelAnimationFrame(raf); raf = 0; dirtyInk = dirtyRat = false; paintInk(); paintRat(); };   // at once: the finger has lifted, so the picture is true
+
+// ---------- the pen ----------
+const scene = $('scene');
+const at = e => { const r = scene.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+const onPaper = ([x, y], m = 0) => x >= LABEL.x - m && x <= LABEL.x + LABEL.w + m && y >= LABEL.y - m && y <= LABEL.y + LABEL.h + m;
+const clampP = ([x, y]) => [Math.max(LABEL.x + PAD, Math.min(LABEL.x + LABEL.w - PAD, x)), Math.max(LABEL.y + PAD, Math.min(LABEL.y + LABEL.h - PAD, y))];
+let pid = null;
+const add = e => { const raw = clampP(at(e)), l = live[live.length - 1], d = Math.hypot(raw[0] - l[0], raw[1] - l[1]); if (d < 2.5) return;
+  live.push([l[0] + (raw[0] - l[0]) * .72, l[1] + (raw[1] - l[1]) * .72]); };   // a little drag on the nib: a smooth line, no pressure
+scene.addEventListener('pointerdown', e => { if (pid != null || !onPaper(at(e), 34)) return; e.preventDefault(); pid = e.pointerId; try { scene.setPointerCapture(pid); } catch (err) { } live = [clampP(at(e))]; pic = null; touch(); });
+scene.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; e.preventDefault(); for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) add(ev.clientX ? ev : e); touch(); });
+const lift = e => { if (e.pointerId !== pid) return; pid = null; if (e.type === 'pointerup') { const raw = clampP(at(e)), l = live[live.length - 1]; if (Math.hypot(raw[0] - l[0], raw[1] - l[1]) > .5) live.push(raw); }   // the line ends where the finger left the glass
+  strokes.push(live); live = null; changed(); };
+scene.addEventListener('pointerup', lift); scene.addEventListener('pointercancel', lift);
+function changed() { now(); $('undo').disabled = $('clear').disabled = !strokes.length; pic = null; clearTimeout(picT); picT = setTimeout(() => { picture().catch(() => { }); }, 250); }
+$('undo').addEventListener('click', () => { if (live) return; strokes.pop(); changed(); });
+$('clear').addEventListener('click', () => { if (live) return; strokes.length = 0; changed(); });
+// the page never zooms, scrolls or selects while he writes
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) document.addEventListener(ev, e => { if (!e.target.closest || !e.target.closest('#keep')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest('#keep')) e.preventDefault(); }, { passive: false });
+let lastEnd = 0; document.addEventListener('touchend', e => { const t = Date.now(); if (t - lastEnd < 320 && !e.target.closest('button,a')) e.preventDefault(); lastEnd = t; }, { passive: false });
+
+// ---------- the tools, drawn in the hand (the app's own rubber and paper plane; the back arrow in its scrawl) ----------
+$('undo').innerHTML = blobSVG({ size: 64, seed: 33, fill: '#C7B3F5', hatchCol: '#9C7BE6', inner: (R => scrawl([[66, 62], [60, 44], [44, 38], [30, 46]], R, 5.5) + scrawl([[40, 32], [29, 47], [45, 56]], R, 5.5))(rng(35)) }).replace(' width="64" height="64"', '');
+$('clear').innerHTML = blobSVG({ size: 64, seed: 39, fill: '#C7B3F5', hatchCol: '#9C7BE6', inner: `<g transform="translate(22 23) scale(1.2)">${rubberSVG(201).replace(/<\/?svg[^>]*>/g, '')}</g>` }).replace(' width="64" height="64"', '');
+$('send').innerHTML = blobSVG({ size: 76, seed: 45, fill: '#F49AC2', hatchCol: '#D2609A', inner: `<g transform="translate(19 21) scale(1.3)">${sendSVG(171).replace(/<\/?svg[^>]*>/g, '')}</g>` }).replace(' width="76" height="76"', '');
+$('kx').innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${scrawl([[12, 12], [24, 25], [36, 37]], rng(51), 4.5, '#F7E9D7')}${scrawl([[36, 12], [24, 24], [12, 37]], rng(52), 4.5, '#F7E9D7')}</svg>`;
+
+// ---------- the picture: the card, and only the card ----------
+let pic = null, picT = 0, picBusy = null;
+function picture() {
+  if (pic) return Promise.resolve(pic); if (picBusy) return picBusy;
+  const n = strokes.length, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.drawImage($('back'), 0, 0); c.drawImage($('ink'), 0, 0); c.drawImage($('mouse'), 0, 0);
+  return picBusy = new Promise((ok, no) => cv.toBlob(b => { picBusy = null; if (!b) return no(new Error('no picture')); const p = { blob: b, file: new File([b], 'maestro-card.jpg', { type: 'image/jpeg' }), w: W, h: H }; if (n === strokes.length && !live) pic = p; ok(p); }, 'image/jpeg', .9));
+}
+// send: the share sheet with the picture and the link (Messages). The picture is made ahead (after each stroke), so the
+// share is asked for in the tap itself, which iPhones insist on.
+let sentBy = '';
+function share(p) {
+  const data = { files: [p.file], url: LINK }, alt = { files: [p.file], text: LINK };
+  const can = d => { try { return !!navigator.canShare && navigator.canShare(d); } catch (e) { return false; } };
+  const d = can(data) ? data : can(alt) ? alt : null;
+  if (!d || !navigator.share) return null;
+  sentBy = 'share:' + (d.url ? 'files+url' : 'files+text');
+  return navigator.share(d);
+}
+$('send').addEventListener('click', () => {
+  if (live) return;
+  const go = p => { const s = share(p); if (!s) return keep(p); s.catch(err => { if (err && err.name === 'AbortError') return; keep(p); }); };   // (closing the sheet is not a failure)
+  if (pic) go(pic); else picture().then(go, () => { });
+});
+// the other way: the picture to hold and save (or the save link), and the link sent on its own
+let kUrl = '';
+function keep(p) { sentBy = 'keep'; if (kUrl) URL.revokeObjectURL(kUrl); kUrl = URL.createObjectURL(p.blob); $('kimg').src = kUrl; $('ksave').href = kUrl; $('kurl').textContent = ''; $('keep').classList.add('on'); }
+$('kx').addEventListener('click', () => $('keep').classList.remove('on'));
+$('klink').addEventListener('click', () => {
+  const show = () => { $('kurl').textContent = LINK; };
+  if (navigator.share) navigator.share({ url: LINK }).catch(err => { if (!err || err.name !== 'AbortError') show(); });
+  else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LINK).then(() => { $('kurl').textContent = 'copied: ' + LINK; }, show);
+  else show();
+});
+
+// ---------- begin ----------
+paintBack(); now();
+// the words wait for the app's fonts; if they come later, the words are done again in them (and the picture made again)
+const fonts = async () => { try { await Promise.all([document.fonts.load('400 150px "Londrina Solid"', NAME), document.fonts.load('700 60px "Caveat"', HOUSE)]); } catch (e) { } const was = lettering; paintBack(); if (lettering !== was) { pic = null; picture().catch(() => { }); } };
+fonts(); try { document.fonts.addEventListener('loadingdone', fonts); } catch (e) { }
+picture().catch(() => { });
+// (for the test, and for a look from the console)
+window.__card = { strokes, tip: () => tipNow, last: lastPoint, picture, LABEL, W, H, get lettering() { return lettering; }, get sentBy() { return sentBy; }, get ratMs() { return ratMs; }, get ratFull() { return ratFull; }, LINK };
+</script>
+</body>
+</html>
