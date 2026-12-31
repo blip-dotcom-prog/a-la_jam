@@ -3,61 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#4B2759">
+<meta name="theme-color" content="#1C0822">
 <title>Maestro: a card</title>
-<!-- the app's two hands, loaded the way its pages load them (public/maestro.html). If they don't come, the card's words are
-     drawn stroke by stroke instead (FALLBACK below), so the picture never shows a default font. -->
+<!-- the app's handwriting for the words under the tools, loaded the way its pages load it. The card itself needs no font:
+     its words are drawn from the app's own letter outlines (src/mobile/hand.js). -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Londrina+Solid&display=swap" rel="stylesheet">
 <style>
-:root{--hand:"Caveat","Bradley Hand","Segoe Print",cursive}
+/* the jar sheet's own paper and words (web/mobile.css: .jsheet, .jcard, [data-w]::after) */
+:root{--note:"Caveat","Bradley Hand","Noteworthy","Comic Sans MS",sans-serif;--sw:min(100vw - 14px,(100dvh - 128px)*.8)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#4B2759;color:#F7E9D7;font-family:var(--hand);
+html,body{margin:0;height:100%;overflow:hidden;background:#1C0822;color:#4E3350;font-family:var(--note);
   touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #page{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
-  padding:max(8px,env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,111,168,.2),transparent 55%,rgba(10,0,20,.24) 100%)}
+  padding:max(7px,env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#sheet{flex:none;display:flex;flex-direction:column;background:#F1DCE2;border-radius:12px 18px 14px 20px;box-shadow:4px 5px 0 rgba(18,0,26,.5);overflow:hidden}
 /* the card itself: 1200 x 1500, shown as big as the screen takes. What's in this box is the picture, and nothing else is. */
-#scene{position:relative;flex:none;aspect-ratio:4/5;width:min(100vw,calc((100dvh - 150px)*.8));touch-action:none}
-#scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-/* the tools sit under the card, at its two corners: nothing in the bottom-centre strip */
-#tools{flex:none;width:min(100vw,calc((100dvh - 150px)*.8));display:flex;justify-content:space-between;align-items:flex-start;padding:10px 18px 0}
-#tools .l{display:flex;gap:10px}
-button.t{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;margin:0;width:64px;height:64px;line-height:0;color:inherit;touch-action:manipulation}
-button.t svg{width:100%;height:100%;display:block;pointer-events:none}
-button.t:active{transform:translate(1px,2px) scale(.96)}
-button.t[disabled]{opacity:.35}
-#send{width:76px;height:76px}
+#scene{position:relative;flex:none;aspect-ratio:4/5;width:var(--sw);touch-action:none}
+#scene canvas{position:absolute;display:block;touch-action:none}
+#back,#mouse{inset:0;width:100%;height:100%}
+#mouse{pointer-events:none}
+/* the tools, as on the jar sheet: the rubber, the two markers, each with its word; send at the far corner. Nothing in the bottom-centre strip */
+#tools{flex:none;width:var(--sw);display:flex;justify-content:space-between;align-items:flex-end;padding:2px 6px 6px}
+#tools .l{display:flex;gap:0}
+button.t{appearance:none;-webkit-appearance:none;background:none;border:0;padding:0;margin:0;width:58px;height:72px;line-height:0;color:inherit;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+button.t svg{width:44px;height:44px;flex:none;display:block;overflow:visible;pointer-events:none;transition:transform .12s}
+button.t[data-w]::after{content:attr(data-w);font-family:var(--note);font-weight:700;font-size:17px;line-height:1;color:#7A2370;margin-top:1px;white-space:nowrap;pointer-events:none}
+button.t.pen[aria-pressed="true"] svg{transform:translateY(-7px) rotate(-6deg)}
+button.t.idle{opacity:.35}
+button.t:active svg{transform:translate(1px,2px)}
+#send{width:72px}#send svg{width:50px;height:50px}
 @media (orientation:landscape){
-  #page{flex-direction:row;justify-content:center;align-items:center;padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
-  #scene{width:auto;height:min(100dvh,125vw - 200px)}
-  #tools{width:auto;height:min(100dvh,125vw - 200px);flex-direction:column;justify-content:space-between;align-items:center;padding:14px 0 14px 18px}
+  :root{--sw:min((100dvh - 14px)*.8,100vw - 180px)}
+  #page{justify-content:center;padding:7px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
+  #sheet{flex-direction:row}
+  #tools{width:auto;flex-direction:column;align-items:center;padding:4px 8px}
   #tools .l{flex-direction:column}
+  button.t{height:62px}button.t svg{width:36px;height:36px}
 }
 /* the other way to send (no share sheet for pictures on this phone or browser): the picture to keep, and the link */
-#keep{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(30,10,40,.94);padding:max(14px,env(safe-area-inset-top)) 14px 90px;touch-action:manipulation}
+#keep{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(28,8,34,.94);color:#F7E9D7;padding:max(14px,env(safe-area-inset-top)) 14px 90px;touch-action:manipulation}
 #keep.on{display:flex}
-#keep img{max-width:min(86vw,64dvh*.8);max-height:60dvh;border-radius:14px 8px 16px 7px / 7px 16px 8px 14px;border:3px solid #1A0820;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}
+#keep img{max-width:min(86vw,64dvh*.8);max-height:60dvh;border-radius:12px 18px 14px 20px;box-shadow:4px 5px 0 rgba(18,0,26,.5);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}
 #keep p{margin:0;font-size:24px;font-weight:700;text-align:center}
 #keep .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
-#keep a,#keep button{font:700 24px var(--hand);color:#2A1233;background:#F49AC2;border:2.5px solid #1A0820;border-radius:18px 10px 20px 9px / 9px 20px 10px 18px;padding:8px 18px 10px;min-height:48px;text-decoration:none;display:inline-flex;align-items:center}
-#keep #klink{background:#C7B3F5}
+#keep a,#keep button{font:700 24px var(--note);color:#4E3350;background:#F1DCE2;border:2.5px solid #2A1233;border-radius:18px 10px 20px 9px / 9px 20px 10px 18px;padding:8px 18px 10px;min-height:48px;text-decoration:none;display:inline-flex;align-items:center}
 #keep #kx{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;width:52px;height:52px;padding:0;background:none;border:0}
 #keep #kurl{font-size:18px;font-weight:500;opacity:.85;-webkit-user-select:all;user-select:all;word-break:break-all;max-width:90vw}
 </style>
 </head>
 <body>
-<div id="page">
+<div id="page"><div id="sheet">
   <div id="scene" role="img" aria-label="a jar of jam; the mouse writes a name on its label with his baton">
     <canvas id="back" width="1200" height="1500"></canvas>
-    <canvas id="ink" width="1200" height="1500"></canvas>
+    <canvas id="label" aria-label="the label: write their name on it with your finger"></canvas>
     <canvas id="mouse" width="1200" height="1500"></canvas>
   </div>
   <div id="tools">
-    <div class="l"><button class="t" id="undo" type="button" aria-label="take back the last stroke" disabled></button><button class="t" id="clear" type="button" aria-label="wipe the label" disabled></button></div>
-    <button class="t" id="send" type="button" aria-label="send the card"></button>
+    <div class="l"><button class="t idle" id="clear" type="button" data-w="erase" aria-label="wipe the label"></button><button class="t pen" id="penP" type="button" data-pen="purple" data-w="purple" aria-label="the purple pen" aria-pressed="true"></button><button class="t pen" id="penK" type="button" data-pen="pink" data-w="pink" aria-label="the pink pen" aria-pressed="false"></button><button class="t idle" id="undo" type="button" data-w="undo" aria-label="take back the last stroke"></button></div>
+    <button class="t" id="send" type="button" data-w="send" aria-label="send the card"></button>
   </div>
-</div>
+</div></div>
 <div id="keep" role="dialog" aria-label="keep the picture, send the link">
   <button id="kx" type="button" aria-label="back to the card"></button>
   <img id="kimg" alt="the card">
@@ -71,204 +77,225 @@ button.t[disabled]{opacity:.35}
 //   just be a jar of jam with the mouse writing their name on it with a baton. You know, so I'll write it with my finger,
 //   but then when we send it, it'll be a screenshot of whatever I've written with the mouse using his baton, like he's
 //   writing it in the moment and just finishing."
-// The mouse is the app's own (kit.mjs is src/view/rat packed by esbuild: see src/kit-entry.js), drawn whole each time his
-// arm moves: his feet and body stay put, his front arm is the rubber hose (the app's reachF and hose), and the olive on
-// his skewer is the nib. The jar is the app's jam jar (src/mobile/art.js jarSVG: its shape and colours), drawn big in the
-// same line as the link cards (tools/maestro-cards.mjs).
-import { drawRat, ratShoulder, OUTFITS, drawProp, pen, tube, rng, wobPath, circ, scrawl, blobSVG, rubberSVG, sendSVG, PENS } from './kit.mjs';
+// And after trying it on his phone (11:33):
+//   "Can we make it look more like the labeling aesthetics in the normal app? That's something we should be carrying
+//   through with all this, is keeping the normal app vibe going. ... I think he should be holding it the other way, where
+//   he's holding the olive and he's drawing with the end of the baton that he's dipped in a jam jar."
+// So everything here is the app's own (kit.mjs is the app's source packed by esbuild: see src/kit-entry.js):
+//   the label   jamjar.js paintLabel: the jar sheet's label (labels.js paper, its plum edge, its jam dot and two cut shapes,
+//               the chisel marker and its halo), given the very jar the Maestro page hands the sheet (song and wash colours)
+//   the pens    the sheet's purple and pink markers (PENS, penSVG), the rubber, the words under them
+//   the jar     Maestro's own jar from the pantry shelf (pantry.js CAST.maestro: the squat sauce jar, tomato red, its pink
+//               band lid, the noodle getting out), drawn at card size with the shelf's own line and passes
+//   the words   hand.js: our own hand from the app's letter outlines, lettered as handwords.js does (each letter turned and
+//               lifted, a firm plum pass and a faint pink one a hair off)
+//   the paper   the jar sheet's (#F1DCE2)
+//   the mouse   src/view/rat, drawn whole each time his arm moves
+import { drawRat, ratShoulder, OUTFITS, drawProp, pen, tube, rng, scrawl, rubberSVG, sendSVG, penSVG, PENS, paintLabel, CAST, LIDCOL, bandLid, wob, prng, SHELF_INK, put, wide } from './kit.mjs';
 
 // (Henry, Dec 31, 10:58: "Sorry, let's change the name to Maestro." Before that: "for now we'll call it the gallop.")
 const NAME = 'Maestro', HOUSE = 'à la jam';
 const LINK = 'https://blip-dotcom-prog.github.io/a-la_jam/maestro.html';
-const W = 1200, H = 1500, FLOOR = 1412;
-const LABEL = { x: 112, y: 742, w: 628, h: 352 };                 // the blank label: where the name goes
-const PAD = 16;                                                   // the pen keeps this far inside the paper's edge
-const INKW = 15;                                                  // the pen, in card pixels (about 5 on the phone)
-const PENCOL = PENS.purple;                                       // the jar sheet's purple marker
-const RAT = { x: 1058, y: FLOOR + 4, height: 930, facing: 'left', outfit: OUTFITS.k1, seed: 7 };   // (OUTFITS.k1 itself, not its name: his beret, as on the link card, not the season's Santa hat)
-const S = RAT.height / 140, STICK = 1.5, NIB = (26 * STICK + 5.6 + 1.7) * S;   // wrist to the far side of the olive's pimento: where the ink comes out
+const W = 1200, H = 1500, FLOOR = 1392, PAPER = '#F1DCE2';
+// the jar: U card pixels to one of the shelf's units, standing on the floor
+const JAR = { cx: 446, U: 9.3 };
+// the label on it (as jamjar.js paintJar puts a label on a jar: a hair tilted)
+const LAB = { cx: 446, cy: 1098, w: 652, h: 380, rot: -.025, m: 16 };
+// the very jar the Maestro page hands the jar sheet (public/maestro/jar.html: song 'onion', its wash colours)
+const LABEL_JAR = { song: 'onion', name: '', label: { name: '', ink: [], dab: { seed: 5, c: 0 }, wash: 5, cols: ['#F49AC2', '#9C7BE6', '#7A2E86', '#DB5E98', '#C7B3F5'] } };
+const RAT = { x: 1064, y: FLOOR + 4, height: 930, facing: 'left', outfit: OUTFITS.k1, seed: 7 };   // (OUTFITS.k1 itself, not its name: his beret, as on the link card, not the season's Santa hat)
+// ("he's holding the olive and he's drawing with the end of the baton that he's dipped in a jam jar") the skewer the other
+// way round: the olive in his paw, the bare point out in front, a bead of jam on it. POINT: paw to point.
+const S = RAT.height / 140, POINT = 50 * S;
+// the little jar he dips in, lid off, up on a matchbox from his stash, within his reach
+const DIP = { cx: 902, box: 150, w: 104, h: 112 }; DIP.mouth = FLOOR - DIP.box - DIP.h;
 const $ = id => document.getElementById(id);
-const back = $('back').getContext('2d'), inkC = $('ink').getContext('2d'), ratC = $('mouse').getContext('2d');
+const back = $('back').getContext('2d'), labEl = $('label'), labC = labEl.getContext('2d'), ratC = $('mouse').getContext('2d');
+labEl.width = LAB.w + 2 * LAB.m; labEl.height = LAB.h + 2 * LAB.m;
+Object.assign(labEl.style, { left: (LAB.cx - labEl.width / 2) / W * 100 + '%', top: (LAB.cy - labEl.height / 2) / H * 100 + '%', width: labEl.width / W * 100 + '%', height: labEl.height / H * 100 + '%', transform: `rotate(${LAB.rot}rad)` });
+let penNow = 'purple';
 
-// ---------- the line (as tools/maestro-cards.mjs: gone over twice, the second pass lighter and a hair off) ----------
-const line = (c, R, pts, col, w, a = 1, j = 2.4) => { for (const [off, al, lw] of [[0, a, w], [1.6, a * .45, w * .55]]) { c.strokeStyle = col; c.globalAlpha = al; c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => { const jx = x + (R() - .5) * j + off, jy = y + (R() - .5) * j + off; i ? c.lineTo(jx, jy) : c.moveTo(jx, jy); }); c.stroke(); } c.globalAlpha = 1; };
-const seg = (ax, ay, bx, by, n = 14) => Array.from({ length: n + 1 }, (_, i) => [ax + (bx - ax) * i / n, ay + (by - ay) * i / n]);
-const P2 = (pts, R, j) => new Path2D(wobPath(pts, R, j));
-const dense = (P, step = 60) => { const o = []; P.forEach((a, i) => { const b = P[(i + 1) % P.length], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }); return o; };
-const hatchIn = (c, R, clip, x0, y0, x1, y1, col, gap, a, w = 3) => { c.save(); c.clip(clip); for (let x = x0 - (y1 - y0); x < x1 + (y1 - y0); x += gap * (.75 + R() * .5)) line(c, R, seg(x, y0, x - (y1 - y0) * .78, y1, 5), col, w * (.6 + R() * .7), a * (.55 + R() * .45)); c.restore(); };
-// a quiet curve through points
-const through = (c, p) => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); if (p.length < 3) { const l = p[p.length - 1]; c.lineTo(l[0] + .01, l[1] + .01); return; } for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); const l = p[p.length - 1]; c.lineTo(l[0], l[1]); };
+// ---------- the shelf's line, at card size ----------
+// The pantry draws in its own units (a jar about 84 across) with a 3.4 line and a lighter second pass. Blown up nine times
+// that line would be a rope, so the shapes are scaled and the line is kept the weight of the label's own edge: the same
+// drawing, the same passes, the same colours.
+const svgImg = svg => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+const thin = (svg, k) => svg.replace(/stroke-width="([\d.]+)"/g, (_, v) => `stroke-width="${Math.round(v * k * 100) / 100}"`);
+const LINE = .3;
+async function jarImage() {   // pantry.js flatJar, for Maestro's: its outline, its one detail, its lid
+  const F = CAST.maestro.flat, P = F.prof(), rn = prng(31), cx = 0, base = 0, top = -CAST.maestro.h, Y = y => base - y;
+  const pts = [...P.map(([x, y]) => [cx + x, base - y]), ...P.slice().reverse().map(([x, y]) => [cx - x, base - y])], d = wob(pts, rn, .5) + 'Z';
+  let g = `<path d="${d}" transform="translate(1.3 1.6)" fill="#1a0820" opacity=".3"/><path d="${d}" fill="${F.col}"/>`;
+  g += `<path d="M${-36} ${Y(60)} Q${-38.5} ${Y(36)} ${-36.5} ${Y(12)}" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" opacity=".28"/>`;   // (the light down its left, as down the lid's)
+  g += `<path d="${d}" fill="none" stroke="${SHELF_INK}" stroke-width="3.4" stroke-linejoin="round"/><path d="${wob(pts, rn, 1.4)}Z" fill="none" stroke="${SHELF_INK}" stroke-width="1.1" opacity=".4"/>`;
+  g += bandLid(cx, top + 2, F.lid.w, LIDCOL.maestro, rn);
+  g = thin(g, LINE);
+  g += `<path d="M${cx + 9} ${Y(80)} q4 -15 13 -9 q8 6 -1 12 q-7 4 -9 -3" fill="none" stroke="${SHELF_INK}" stroke-width="4.3" stroke-linecap="round"/><path d="M${cx + 9} ${Y(80)} q4 -15 13 -9 q8 6 -1 12 q-7 4 -9 -3" fill="none" stroke="#F6E2A0" stroke-width="2.6" stroke-linecap="round"/>`;   // (one noodle, getting out: flatDetail; it keeps its own thickness, being a noodle)
+  const vb = [-56, -110, 112, 116];
+  return { img: await svgImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.join(' ')}" width="${vb[2] * JAR.U}" height="${vb[3] * JAR.U}">${g}</svg>`), vb };
+}
+// the dipping jar: the app's little jam jar (art.js jarSVG: its body and its gold lid), open, the jam in it the pen's colour
+async function dipImage(col) {
+  const rn = prng(77), b = [[22, 30], [50, 28], [78, 30], [82, 60], [78, 92], [50, 95], [22, 92], [18, 60]], q = p => wob([...p, p[0]], rn, .8) + 'Z';
+  const body = q(b), jam = q([[10, 50], [50, 46], [90, 50], [90, 100], [10, 100]]), rim = [[22, 30], [50, 33.5], [78, 30], [50, 26.5]];
+  let g = `<clipPath id="dj"><path d="${body}"/></clipPath><path d="${body}" transform="translate(2 2.4)" fill="#1a0820" opacity=".3"/><path d="${body}" fill="#E7C3DD" opacity=".8"/><g clip-path="url(#dj)"><path d="${jam}" fill="${col}"/>`;
+  for (let x = -60; x < 160; x += 7 + rn() * 3) g += `<path d="M${x} 40 L${x - 46} 100" stroke="#1a0820" stroke-width="${1.6 + rn() * 1.6}" opacity=".28"/>`;
+  g += `</g><path d="M24.5 40 Q22.6 60 24.4 82" fill="none" stroke="#FBE3EE" stroke-width="4.4" stroke-linecap="round" opacity=".8"/>`;
+  g += `<path d="${q(rim)}" fill="${col}" stroke="${SHELF_INK}" stroke-width="5"/>`;                                                  // the open mouth, the jam showing
+  g += `<path d="${body}" fill="none" stroke="${SHELF_INK}" stroke-width="8.6" stroke-linejoin="round"/><path d="${wob([...b, b[0]], rn, 2.2)}Z" fill="none" stroke="${SHELF_INK}" stroke-width="3.4" opacity=".4"/>`;
+  g += `<path d="M76 31 Q79.5 44 78 56 a3.6 4.2 0 1 0 5.6 0 Q84 42 80.5 30Z" fill="${col}" stroke="${SHELF_INK}" stroke-width="4.4" stroke-linejoin="round"/>`;   // a drip over the rim
+  return svgImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 18 84 84" width="336" height="336">${thin(g, .3)}</svg>`);
+}
+const ART = { jar: null, dip: {} };
 
-// ---------- the words on the card ----------
-// With the app's fonts: Londrina Solid for the title, Caveat for the handwriting, each letter turned and lifted by hand.
-// Without them (no network the first time): the same words drawn as pen strokes, so there is never a default font.
-const FALLBACK = {   // x 0..1 of the letter's width, y 0 the top of a tall letter, 1 the line it sits on; [width, ...strokes]
-  M: [.98, [[.02, 1], [.08, 0], [.47, .72], [.86, 0], [.94, 1]]],
-  a: [.76, [[.6, .52], [.36, .42], [.1, .58], [.06, .84], [.26, 1], [.5, .9], [.62, .5], [.62, .84], [.74, 1]]],
-  e: [.7, [[.08, .72], [.6, .7], [.58, .5], [.35, .42], [.1, .58], [.06, .82], [.28, 1], [.62, .92]]],
-  s: [.62, [[.55, .5], [.3, .42], [.1, .55], [.3, .7], [.52, .82], [.35, 1], [.05, .92]]],
-  t: [.62, [[.3, .1], [.28, .85], [.42, 1], [.6, .95]], [[.02, .45], [.3, .43], [.58, .42]]],
-  r: [.58, [[.1, .45], [.11, .7], [.12, 1]], [[.12, .64], [.3, .45], [.55, .47]]],
-  o: [.68, [[.35, .42], [.1, .55], [.06, .82], [.3, 1], [.56, .88], [.6, .6], [.35, .42], [.2, .47]]],
-  l: [.42, [[.15, 0], [.13, .85], [.28, 1], [.4, .97]]],
-  j: [.46, [[.3, .45], [.3, 1.22], [.15, 1.4], [-.05, 1.33]], [[.29, .2], [.31, .22], [.32, .25]]],
-  m: [.9, [[.06, .45], [.07, .7], [.08, 1]], [[.08, .62], [.25, .44], [.4, .55], [.41, 1]], [[.41, .62], [.58, .44], [.74, .55], [.76, 1]]],
-  'à': [.76, [[.6, .52], [.36, .42], [.1, .58], [.06, .84], [.26, 1], [.5, .9], [.62, .5], [.62, .84], [.74, 1]], [[.2, .1], [.31, .2], [.42, .3]]],
-  ' ': [.4]
-};
-// (document.fonts.check says yes to a font it has never heard of, so ask for the loaded face itself)
-const hasFont = f => { try { const fam = /"([^"]+)"/.exec(f)[1]; return [...document.fonts].some(x => x.family.replace(/["']/g, '') === fam && x.status === 'loaded') && document.fonts.check(f); } catch (e) { return false; } };
-function word(c, text, cx, base, size, { font, col, seed, lw }) {
-  const R = rng(seed);
-  if (font && hasFont(`${font.replace('SIZE', size)}`)) {
-    c.save(); c.font = font.replace('SIZE', size); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
-    const ws = [...text].map(ch => c.measureText(ch === 'à' ? 'a' : ch).width * 1.04), tot = ws.reduce((a, b) => a + b, 0); let x = cx - tot / 2;
-    [...text].forEach((ch0, i) => { const ch = ch0 === 'à' ? 'a' : ch0, dx = (R() - .5) * size * .03, dy = (R() - .5) * size * .09, rt = (R() - .5) * .14;
-      c.save(); c.translate(x + ws[i] / 2 + dx, base + dy); c.rotate(rt);
-      c.strokeStyle = '#1A0820'; c.lineWidth = size * .1; c.strokeText(ch, -ws[i] / 2, 0);          // the ink round it
-      c.fillStyle = col; c.fillText(ch, -ws[i] / 2, 0);
-      c.globalAlpha = .45; c.lineWidth = size * .025; c.strokeText(ch, -ws[i] / 2 + size * .02, size * .02);
-      if (ch0 === 'à') { c.globalAlpha = 1; for (const [cl, w] of [['#1A0820', size * .17], [col, size * .085]]) { c.strokeStyle = cl; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(-ws[i] * .28, -size * .66); c.lineTo(ws[i] * .12, -size * .52); c.stroke(); } }   // (the grave by hand: a font's subset may not have it)
-      c.restore();   // gone over again, a hair off
-      x += ws[i]; });
-    c.restore(); return 'font';
-  }
-  const gs = [...text].map(ch => FALLBACK[ch] || FALLBACK[' ']), k = size * .74, gap = size * .08, tot = gs.reduce((a, g) => a + g[0] * k + gap, -gap); let x = cx - tot / 2;
-  for (const g of gs) { const dy = (R() - .5) * size * .07, sk = (R() - .5) * .1;
-    for (const st of g.slice(1)) { const pts = st.map(([u, v]) => [x + u * k + (1 - v) * k * sk, base - (1 - v) * k + dy]);
-      for (const [o, col2, w, a] of [[0, '#1A0820', lw * 1.9, .9], [0, col, lw, 1], [lw * .2, col, lw * .45, .5]]) { c.save(); c.translate(o, o); c.strokeStyle = col2; c.globalAlpha = a; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; through(c, pts.map(([px, py]) => [px + (R() - .5) * lw * .2, py + (R() - .5) * lw * .2])); c.stroke(); c.restore(); } }
-    x += g[0] * k + gap; }
-  return 'drawn';
+// ---------- the line on the card's own canvas (twice: a firm pass, a lighter one a hair off) ----------
+const stroke2 = (c, R, pts, col, w, a = 1, j = 2, closed = false) => { for (const [off, al, lw, jj] of [[0, a, w, j], [1.4, a * .4, w * .4, j * 2.2]]) { c.strokeStyle = col; c.globalAlpha = al; c.lineWidth = lw; c.lineCap = c.lineJoin = 'round'; const p = pts.map(([x, y]) => [x + (R() - .5) * jj + off, y + (R() - .5) * jj + off]); c.beginPath(); if (closed) { const n = p.length; c.moveTo((p[0][0] + p[n - 1][0]) / 2, (p[0][1] + p[n - 1][1]) / 2); for (let i = 0; i < n; i++) { const A = p[i], B = p[(i + 1) % n]; c.quadraticCurveTo(A[0], A[1], (A[0] + B[0]) / 2, (A[1] + B[1]) / 2); } c.closePath(); } else p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); } c.globalAlpha = 1; };
+const seg = (ax, ay, bx, by, n = 6) => Array.from({ length: n + 1 }, (_, i) => [ax + (bx - ax) * i / n, ay + (by - ay) * i / n]);
+// our own hand (hand.js), lettered as handwords.js letters the pantry's words: each letter turned and lifted a little,
+// inked twice (a firm pass, a faint pink one a hair off)
+function handWord(c, text, cx, base, px, seed, ink = '#7A2370', ghost = '#C2407E', tilt = -2) {
+  const R = rng(seed), ch = [...text], ws = ch.map(k => wide(c, k, px)), tot = ws.reduce((a, b) => a + b, 0), lift = ch.map((k, i) => [k === ' ' ? 0 : (R() - .5) * 9 * Math.PI / 180, i ? (R() - .5) * px * .08 : 0]);
+  c.save(); c.translate(cx, base); c.rotate(tilt * Math.PI / 180);
+  for (const [col, dx, dy, al] of [[ghost, px * .04, px * .03, .35], [ink, 0, 0, 1]]) { let x = -tot / 2; c.fillStyle = col; c.globalAlpha = al;
+    ch.forEach((k, i) => { c.save(); c.translate(x + ws[i] / 2 + dx, lift[i][1] + dy); c.rotate(lift[i][0]); put(c, k, px, -ws[i] / 2, 0); c.restore(); x += ws[i]; }); }
+  c.restore(); c.globalAlpha = 1;
 }
 
-// ---------- the jar, the label, the floor (drawn once) ----------
-// The app's jam jar (src/mobile/art.js jarSVG): its body, its gold lid, its pale glass and the jam in it, at card size.
-const JX = u => 36 + (u - 18) * 12.75, JY = v => 372 + (v - 12) * 12.4, J = pts => pts.map(([u, v]) => [JX(u), JY(v)]);
-const BODY = [[22, 30], [50, 28], [78, 30], [82, 60], [78, 92], [50, 95], [22, 92], [18, 60]], LID = [[24, 14], [50, 12], [76, 14], [77, 27], [50, 29], [23, 27]];
-let lettering = '';
+// ---------- what stands still: the paper, the jar, the matchbox and the dipping jar, the words ----------
+const poly = (c, P) => { c.beginPath(); P.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); };
+const ringOf = (P, n = 3) => P.flatMap((a, i) => seg(a[0], a[1], P[(i + 1) % P.length][0], P[(i + 1) % P.length][1], n).slice(0, n));
 function paintBack() {
   const c = back, R = rng(27);
-  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
-  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4A2458'); g.addColorStop(1, '#2A1636'); c.fillStyle = g; c.fillRect(0, 0, W, H);   // the link cards' plum
-  for (let k = 0; k < 2; k++) line(c, R, Array.from({ length: 50 }, (_, i) => { const a = i / 49 * Math.PI * 1.25 + 3.3 + k * .35, rr = 430 + k * 120 + i * 2; return [470 + Math.cos(a) * rr * 1.25, 800 + Math.sin(a) * rr * .95]; }), k ? '#F49AC2' : '#C7B3F5', 4, .22);   // the music going round, as on the Maestro card
-  { const sh = new Path2D(); sh.ellipse(600, FLOOR + 6, 590, 46, 0, 0, 7); hatchIn(c, R, sh, 0, FLOOR - 44, W, FLOOR + 56, '#1A0820', 13, .5, 3.2); }   // the floor's shade
-  const body = J(BODY), lid = J(LID), bp = P2(body, R, 0), twice = (pts, col, w, j = 2) => { c.lineJoin = c.lineCap = 'round'; c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = 1; c.stroke(P2(pts, R, j)); c.lineWidth = w * .45; c.globalAlpha = .5; c.stroke(P2(pts, R, j * 2.4)); c.globalAlpha = 1; };
-  c.save(); c.translate(12, 14); c.fillStyle = '#1a0820'; c.globalAlpha = .4; c.fill(bp); c.restore();
-  c.fillStyle = '#E7C3DD'; c.globalAlpha = .82; c.fill(bp); c.globalAlpha = 1;                                                                              // the glass
-  c.save(); c.clip(bp); c.fillStyle = '#7A2370'; c.fill(P2(dense([[-20, JY(43)], [300, JY(41.2)], [620, JY(43.4)], [940, JY(41.6)], [940, 1500], [-20, 1500]], 80), R, 5)); c.restore();   // the jam
-  c.save(); c.clip(bp); hatchIn(c, R, (() => { const p = new Path2D(); p.rect(0, JY(44), W, 900); return p; })(), 20, JY(44), 880, JY(96), '#4A0F2A', 19, .55, 3.4); c.restore();
-  c.save(); c.clip(bp); line(c, R, [[JX(22.4), JY(40)], [JX(21.2), JY(60)], [JX(22.6), JY(82)]], '#FBE3EE', 15, .75, 3); c.restore();                                                         // the glass's shine
-  twice(body, '#1A0820', 7.5);
-  const lp = P2(lid, R, 0); c.fillStyle = '#E0A12E'; c.fill(lp); hatchIn(c, R, lp, JX(22), JY(11), JX(78), JY(30), '#9A6614', 15, .5, 2.6); twice(lid, '#1A0820', 7);
-  line(c, R, seg(JX(24.5), JY(20.5), JX(75.5), JY(20), 8), '#1A0820', 3.4, .6);
-  // the blank label: cream paper (labels.js), our wobbly outline, a breath of pencil at its foot
-  const L = LABEL, lb = dense([[L.x - 22, L.y - 20], [L.x + L.w + 20, L.y - 26], [L.x + L.w + 26, L.y + L.h + 18], [L.x - 18, L.y + L.h + 24]], 90), lpth = P2(lb, R, 2.5);
-  c.save(); c.translate(7, 9); c.fillStyle = '#1a0820'; c.globalAlpha = .35; c.fill(lpth); c.restore();
-  c.fillStyle = '#FFF9EC'; c.fill(lpth);
-  hatchIn(c, R, lpth, L.x - 30, L.y + L.h - 34, L.x + L.w + 30, L.y + L.h + 30, '#C9A7C6', 15, .5, 2.4);
-  twice(lb, '#3B0F38', 5.5, 2.5);
-  // the words: small, in the hand
-  const a = word(c, NAME, 470, 246, 172, { font: '400 SIZEpx "Londrina Solid"', col: '#F7C9DD', seed: 61, lw: 15 });
-  const b = word(c, HOUSE, 196, FLOOR + 62, 60, { font: '700 SIZEpx "Caveat"', col: '#E3C3DE', seed: 67, lw: 6 });
-  lettering = a + '/' + b;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = PAPER; c.fillRect(0, 0, W, H);
+  // a breath of pencil where things stand
+  c.save(); c.beginPath(); c.ellipse(600, FLOOR + 8, 580, 34, 0, 0, 7); c.clip(); for (let x = -40; x < W + 80; x += 12 * (.75 + R() * .5)) stroke2(c, R, seg(x, FLOOR - 30, x - 52, FLOOR + 46, 3), '#4E3350', 2.6 * (.6 + R() * .7), .22 * (.55 + R() * .45)); c.restore();
+  if (ART.jar && ART.jar.img) { const { img, vb } = ART.jar; c.drawImage(img, JAR.cx + vb[0] * JAR.U, FLOOR + vb[1] * JAR.U, vb[2] * JAR.U, vb[3] * JAR.U); }
+  // the matchbox on its end (his stash: kraft, as the shelf's labels), the little jar's lid leant by it
+  const x0 = DIP.cx - 66, x1 = DIP.cx + 66, y0 = FLOOR - DIP.box, y1 = FLOOR + 2, bx = [[x0, y0], [x1, y0 + 2], [x1 + 2, y1], [x0 - 2, y1 - 1]];
+  c.save(); c.translate(5, 6); c.fillStyle = '#1a0820'; c.globalAlpha = .28; poly(c, bx); c.fill(); c.restore();
+  c.fillStyle = '#CFA673'; poly(c, bx); c.fill();
+  c.fillStyle = '#7A2E86'; c.fillRect(x0 + 1, y0 + 30, 131, 54);                                                             // its paper band
+  c.fillStyle = '#5A3414'; c.globalAlpha = .75; c.fillRect(x0, y1 - 28, 133, 20); c.globalAlpha = 1;                          // the striking strip
+  c.save(); poly(c, bx); c.clip(); for (let x = x0 + 70; x < x1 + 160; x += 11 * (.75 + R() * .5)) stroke2(c, R, seg(x, y0, x - 110, y1, 3), '#2A1A22', 2.2, .22); c.restore();
+  stroke2(c, R, ringOf(bx), '#2A1A22', 5.4, 1, 2.4, true);
+  stroke2(c, R, seg(x0 + 2, y0 + 30, x1, y0 + 31, 3), '#2A1A22', 2.6, .8); stroke2(c, R, seg(x0 + 1, y0 + 84, x1, y0 + 85, 3), '#2A1A22', 2.6, .8);
+  const lx = x0 - 6, ly = FLOOR - 16, lid = [[lx - 44, ly + 20], [lx - 34, ly - 16], [lx + 38, ly - 10], [lx + 36, ly + 22]];   // (the app's gold lid, jarSVG's colour)
+  c.fillStyle = '#E0A12E'; poly(c, lid); c.fill(); stroke2(c, R, ringOf(lid, 2), '#2A1A22', 5, 1, 2, true); stroke2(c, R, seg(lx - 38, ly + 3, lx + 36, ly + 7, 3), '#2A1A22', 2.4, .55);
+  const dip = ART.dip[penNow]; if (dip) { const k = DIP.w / 64 / 4; c.drawImage(dip, DIP.cx - 40 * k * 4, FLOOR - DIP.box + 3 - 77 * k * 4, 336 * k, 336 * k); }   // (its foot, y 95 of its drawing, on the matchbox)
+  { const col = PENS[penNow], x = DIP.cx + 46, y = FLOOR - DIP.box + 15; c.fillStyle = col; c.beginPath(); c.ellipse(x, y, 9, 6, -.2, 0, 7); c.fill(); stroke2(c, R, Array.from({ length: 9 }, (_, i) => [x + Math.cos(i / 9 * 6.283) * 9, y + Math.sin(i / 9 * 6.283) * 6]), '#2A1A22', 2.6, .9, 1, true); }   // a drop that got away
+  handWord(c, NAME, 446, 372, 210, 61);
+  handWord(c, HOUSE, 150, FLOOR + 78, 64, 67, '#4E3350', '#C2407E', -3);
 }
 
-// ---------- the name: Henry's finger, the app's purple marker ----------
-const strokes = [];          // each a list of [x, y] in card pixels
-let live = null;             // the stroke being written
-function paintInk() {
-  const c = inkC; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-  for (const s of live ? [...strokes, live] : strokes) { const R = rng(s.length * 13 + Math.round(s[0][0] * 7));
-    c.strokeStyle = PENCOL; c.lineCap = c.lineJoin = 'round'; c.globalAlpha = 1; c.lineWidth = INKW; through(c, s); c.stroke();
-    c.save(); c.translate(1.6 + R(), 1.6 + R()); c.globalAlpha = .4; c.lineWidth = INKW * .5; through(c, s); c.stroke(); c.restore(); }   // twice over
-  c.globalAlpha = 1;
+// ---------- the name: Henry's finger, the jar sheet's markers, on the jar sheet's label ----------
+const strokes = LABEL_JAR.label.ink;   // as the app keeps them: { c: 'purple' | 'pink', p: [[u, v], ...] }, u and v across the label's writing box
+let live = null, box = null;
+function paintLabelNow() {
+  const c = labC; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, labEl.width, labEl.height);
+  LABEL_JAR.label.ink = live ? [...strokes, live] : strokes;
+  box = paintLabel(c, LABEL_JAR, LAB.m, LAB.m, LAB.w, LAB.h, { live: true, prompt: 'x' }).box;   // (live: an empty label has no words on it; the shapes keep clear of what's written)
+  LABEL_JAR.label.ink = strokes;
 }
-const lastPoint = () => { const s = live || strokes[strokes.length - 1]; return s ? s[s.length - 1] : null; };
+// card pixels <-> the label's own (it sits a hair tilted)
+const cs = Math.cos(LAB.rot), sn = Math.sin(LAB.rot);
+const toLab = ([x, y]) => { const dx = x - LAB.cx, dy = y - LAB.cy; return [labEl.width / 2 + dx * cs + dy * sn, labEl.height / 2 - dx * sn + dy * cs]; };
+const toCard = ([x, y]) => { const dx = x - labEl.width / 2, dy = y - labEl.height / 2; return [LAB.cx + dx * cs - dy * sn, LAB.cy + dx * sn + dy * cs]; };
+const toUV = ([x, y]) => [(x - box.x) / box.w, (y - box.y) / box.h], fromUV = ([u, v]) => [box.x + u * box.w, box.y + v * box.h];
+const lastPoint = () => { const s = live || strokes[strokes.length - 1]; return s ? toCard(fromUV(s.p[s.p.length - 1])) : null; };
 
 // ---------- the mouse ----------
-// Waiting: baton raised, looking at the label (the Maestro link card's arm, the other way round).
-// Writing: his feet stay put, his front arm reaches so the olive's tip is on the pen (two bones, the elbow hanging; past
-// his reach the arm stretches, the app's rubber hose, and he leans in a little).
-let tipNow = null, ratMs = 0, ratFull = false;
+// Waiting: the skewer's point just out of the dipping jar, a bead of jam on it, his eyes on the label.
+// Writing: his feet stay put, his front arm reaches so the point is on the pen (two bones, the elbow hanging; past his
+// reach the arm stretches, the app's rubber hose, and he leans in a little).
+let tipNow = null, ratMs = 0, ratFull = false, half = null;
 const TAIL = [[0, 0], [-7, 5], [-12, -4], [-11, -19], [-5, -29], [-8, -38]];   // his tail up behind him, inside the card's edge
-function solve(tp) {
+const REST = [DIP.cx - 2, DIP.mouth - 14];
+function solve(tp, dip) {
   const fx = -1, toL = p => [(p[0] - RAT.x) / (fx * S), (p[1] - RAT.y) / S];
   let lean = .03, out = null;
   for (let pass = 0; pass < 3; pass++) {
     const sh = ratShoulder({ ...RAT, poseTweak: { lean } });
-    // the skewer held like a pen: slanted from up by his cheek down to the paper, steeper as the pen comes near him
-    const hx = sh[0] + 40, hy = sh[1] - 60, dl = Math.hypot(tp[0] - hx, tp[1] - hy) || 1, d = [(tp[0] - hx) / dl, (tp[1] - hy) / dl];
-    const wr = [tp[0] - d[0] * NIB, tp[1] - d[1] * NIB], a = toL(sh), b = toL(wr), dx = b[0] - a[0], dy = b[1] - a[1], D = Math.max(.01, Math.hypot(dx, dy));
+    // the skewer held like a pen: slanted from up by his cheek down to the paper (over the jar: nearly straight down)
+    const hx = dip ? tp[0] - 56 : sh[0] + 40, hy = dip ? tp[1] - 300 : sh[1] - 60, dl = Math.hypot(tp[0] - hx, tp[1] - hy) || 1, d = [(tp[0] - hx) / dl, (tp[1] - hy) / dl];
+    const wr = [tp[0] - d[0] * POINT, tp[1] - d[1] * POINT], a = toL(sh), b = toL(wr), dx = b[0] - a[0], dy = b[1] - a[1], D = Math.max(.01, Math.hypot(dx, dy));
     const k = Math.max(1, D / (36.72 * .985)), l1 = 18 * k, l2 = 18.72 * k, phi = Math.atan2(dx, dy);
     const al = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D))));
     const opt = [phi + al, phi - al].map(a0 => { const el = [a[0] + Math.sin(a0) * l1, a[1] + Math.cos(a0) * l1]; return { a0, el, a1: Math.atan2(b[0] - el[0], b[1] - el[1]) }; }).sort((p, q) => q.el[1] - p.el[1])[0];   // the elbow that hangs
-    out = { lean, k, armF: [opt.a0, opt.a1, 'hold'], ang: Math.atan2(d[0], -d[1]), el: [RAT.x + fx * opt.el[0] * S, RAT.y + opt.el[1] * S] };
+    out = { lean, k, d, armF: [opt.a0, opt.a1, 'hold'], el: [RAT.x + fx * opt.el[0] * S, RAT.y + opt.el[1] * S] };
     const want = .03 + Math.max(0, Math.min(.34, (k - 1.25) * .3)); if (Math.abs(want - lean) < .004) break; lean = want;
   }
   return out;
 }
-// While the finger is down he is drawn at half size and shown doubled (about 6 ms instead of 45: a cool phone, a pen that
-// keeps up); the moment it lifts he is drawn in full, so the picture is always the full drawing.
-let half = null;
+// While the finger is down he is drawn at half size and shown doubled (a cool phone, a pen that keeps up); the moment it
+// lifts he is drawn in full, so the picture is always the full drawing.
 function paintRat(fast = false) {
-  const t0 = performance.now(), tp = lastPoint(), z = fast ? .5 : 1;
+  const t0 = performance.now(), wrote = lastPoint(), tp = wrote || REST, z = fast ? .5 : 1, sz = S * z;
   if (fast && !half) { half = document.createElement('canvas'); half.width = W / 2; half.height = H / 2; }
   const c = fast ? half.getContext('2d') : ratC;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-  let o, ang, q = null;
-  if (tp) { q = solve(tp); o = { ...RAT, pose: 'stand', look: 'thing', tilt: .1, hose: Math.min(1, .35 + (q.k - 1) * .5), poseTweak: { lean: q.lean, tilt: .12, armF: q.armF, reachF: q.k, armB: [-.35, -.1], tail: TAIL } }; ang = q.ang; }
-  else { o = { ...RAT, pose: 'stand', look: 'thing', poseTweak: { tilt: .06, armF: [1.25, 2.3, 'hold'], armB: [-.5, -.2], tail: TAIL } }; ang = -1.2; }
+  const q = solve(tp, !wrote), d = q.d;
+  const o = { ...RAT, pose: 'stand', look: 'thing', hose: Math.min(1, .35 + (q.k - 1) * .5), poseTweak: { lean: q.lean, tilt: wrote ? .12 : .06, armF: q.armF, reachF: q.k, armB: wrote ? [-.35, -.1] : [-.5, -.2], tail: TAIL } };
   const at = drawRat(c, { ...o, x: RAT.x * z, y: RAT.y * z, height: RAT.height * z });
-  const K = pen(c, { lw: Math.max(1.1, Math.min(3, RAT.height * z / 85)), seed: 7, ink: '#2A1A30' });
+  const K = pen(c, { lw: Math.max(1.1, Math.min(3, RAT.height * z / 85)), seed: 7, ink: '#2A1A30' }), w = at.pawFront, col = PENS[penNow];
   // (his sleeve stops short of his wrist, as it does in the app; when the arm stretches, the sleeve rides up and the wrist shows: the same fur, the same pencil)
-  if (q && q.k > 1.12) { const w = at.pawFront, e = [q.el[0] * z, q.el[1] * z], L = t => [e[0] + (w[0] - e[0]) * t, e[1] + (w[1] - e[1]) * t], u = Math.hypot(w[0] - e[0], w[1] - e[1]), t1 = Math.max(.87, 1 - 3.2 * S * z / u);
-    K.shape(tube([L(.8), L((.8 + t1) / 2), L(t1)], [3.5 * S * z, 3.4 * S * z, 3.3 * S * z]), '#B9B0B3', { deep: '#6E6268' }); }
-  drawProp(K, 'olive', { s: S * z }, { at: at.pawFront, ang, stick: STICK });   // (the conductor: an olive skewer for a baton, rat.js)
+  if (q.k > 1.12) { const e = [q.el[0] * z, q.el[1] * z], L = t => [e[0] + (w[0] - e[0]) * t, e[1] + (w[1] - e[1]) * t], u = Math.hypot(w[0] - e[0], w[1] - e[1]), t1 = Math.max(.87, 1 - 3.2 * sz / u);
+    K.shape(tube([L(.8), L((.8 + t1) / 2), L(t1)], [3.5 * sz, 3.4 * sz, 3.3 * sz]), '#B9B0B3', { deep: '#6E6268' }); }
+  // the skewer, the other way round: the stick from his paw out to its point, the jam it was dipped in, the olive in his paw
+  const pt = [w[0] + d[0] * POINT * z, w[1] + d[1] * POINT * z], on = t => [w[0] + d[0] * t * sz, w[1] + d[1] * t * sz], ang = Math.atan2(-d[0], d[1]);   // (ang: the olive's own way, back from the point)
+  K.line([on(-1), pt], { w: 1.1, col: '#D9B98A' });                                                  // (the toothpick, as props.js draws it)
+  K.line([on(41), on(45.5), pt], { w: 1.5, col });                                                   // dipped: the last of it is jam
+  K.shape(Array.from({ length: 8 }, (_, i) => { const a = i / 8 * 6.283, r = (i % 4 ? 1.75 : 1.95) * sz; return [pt[0] - d[0] * 1.15 * sz + Math.cos(a) * r, pt[1] - d[1] * 1.15 * sz + Math.sin(a) * r * 1.1]; }), col, { w: .7 });   // the bead on the point
+  drawProp(K, 'olive', { s: sz }, { at: on(-1.4), ang, stick: .02 });                                // (the app's olive and its pimento, in his paw)
   if (fast) { ratC.setTransform(1, 0, 0, 1, 0, 0); ratC.clearRect(0, 0, W, H); ratC.drawImage(half, 0, 0, W, H); }
-  tipNow = [at.pawFront[0] / z + Math.sin(ang) * NIB, at.pawFront[1] / z - Math.cos(ang) * NIB]; ratFull = !fast;
+  tipNow = [pt[0] / z, pt[1] / z]; ratFull = !fast;
   ratMs = performance.now() - t0;
 }
 
 // ---------- drawing when something changed (nothing runs while the card is still: a cool phone) ----------
 let dirtyInk = false, dirtyRat = false, raf = 0;
-function frame() { raf = 0; if (dirtyInk) { dirtyInk = false; paintInk(); } if (dirtyRat) { dirtyRat = false; paintRat(!!live); } }
+function frame() { raf = 0; if (dirtyInk) { dirtyInk = false; paintLabelNow(); } if (dirtyRat) { dirtyRat = false; paintRat(!!live); } }
 const touch = (ink = true, rat = true) => { dirtyInk ||= ink; dirtyRat ||= rat; if (!raf) raf = requestAnimationFrame(frame); };
-const now = () => { if (raf) cancelAnimationFrame(raf); raf = 0; dirtyInk = dirtyRat = false; paintInk(); paintRat(); };   // at once: the finger has lifted, so the picture is true
+const now = () => { if (raf) cancelAnimationFrame(raf); raf = 0; dirtyInk = dirtyRat = false; paintLabelNow(); paintRat(); };   // at once: the finger has lifted, so the picture is true
 
 // ---------- the pen ----------
 const scene = $('scene');
-const at = e => { const r = scene.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
-const onPaper = ([x, y], m = 0) => x >= LABEL.x - m && x <= LABEL.x + LABEL.w + m && y >= LABEL.y - m && y <= LABEL.y + LABEL.h + m;
-const clampP = ([x, y]) => [Math.max(LABEL.x + PAD, Math.min(LABEL.x + LABEL.w - PAD, x)), Math.max(LABEL.y + PAD, Math.min(LABEL.y + LABEL.h - PAD, y))];
-let pid = null;
-const add = e => { const raw = clampP(at(e)), l = live[live.length - 1], d = Math.hypot(raw[0] - l[0], raw[1] - l[1]); if (d < 2.5) return;
-  live.push([l[0] + (raw[0] - l[0]) * .72, l[1] + (raw[1] - l[1]) * .72]); };   // a little drag on the nib: a smooth line, no pressure
-scene.addEventListener('pointerdown', e => { if (pid != null || !onPaper(at(e), 34)) return; e.preventDefault(); pid = e.pointerId; try { scene.setPointerCapture(pid); } catch (err) { } live = [clampP(at(e))]; pic = null; touch(); });
+const at = e => { const r = scene.getBoundingClientRect(); return toLab([(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]); };
+const onPaper = ([x, y], m = 0) => x >= LAB.m - m && x <= LAB.m + LAB.w + m && y >= LAB.m - m && y <= LAB.m + LAB.h + m;
+const clampP = ([x, y]) => [Math.max(box.x, Math.min(box.x + box.w, x)), Math.max(box.y, Math.min(box.y + box.h, y))];
+let pid = null, lastXY = null;
+const add = e => { const raw = clampP(at(e)), l = lastXY, dd = Math.hypot(raw[0] - l[0], raw[1] - l[1]); if (dd < 2.5) return;
+  lastXY = [l[0] + (raw[0] - l[0]) * .72, l[1] + (raw[1] - l[1]) * .72]; live.p.push(toUV(lastXY)); };   // a little drag on the nib: a smooth line, no pressure
+scene.addEventListener('pointerdown', e => { if (pid != null || !onPaper(at(e), 30)) return; e.preventDefault(); pid = e.pointerId; try { scene.setPointerCapture(pid); } catch (err) { } lastXY = clampP(at(e)); live = { c: penNow, p: [toUV(lastXY)] }; pic = null; touch(); });
 scene.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; e.preventDefault(); for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : null) || [e]) add(ev.clientX ? ev : e); touch(); });
-const lift = e => { if (e.pointerId !== pid) return; pid = null; if (e.type === 'pointerup') { const raw = clampP(at(e)), l = live[live.length - 1]; if (Math.hypot(raw[0] - l[0], raw[1] - l[1]) > .5) live.push(raw); }   // the line ends where the finger left the glass
+const lift = e => { if (e.pointerId !== pid) return; pid = null; if (e.type === 'pointerup') { const raw = clampP(at(e)); if (Math.hypot(raw[0] - lastXY[0], raw[1] - lastXY[1]) > .5) live.p.push(toUV(raw)); }   // the line ends where the finger left the glass
   strokes.push(live); live = null; changed(); };
 scene.addEventListener('pointerup', lift); scene.addEventListener('pointercancel', lift);
-function changed() { now(); $('undo').disabled = $('clear').disabled = !strokes.length; pic = null; clearTimeout(picT); picT = setTimeout(() => { picture().catch(() => { }); }, 250); }
-$('undo').addEventListener('click', () => { if (live) return; strokes.pop(); changed(); });
-$('clear').addEventListener('click', () => { if (live) return; strokes.length = 0; changed(); });
+function changed() { now(); $('undo').classList.toggle('idle', !strokes.length); $('clear').classList.toggle('idle', !strokes.length); pic = null; clearTimeout(picT); picT = setTimeout(() => { picture().catch(() => { }); }, 250); }
+$('undo').addEventListener('click', () => { if (live || !strokes.length) return; strokes.pop(); changed(); });
+$('clear').addEventListener('click', () => { if (live || !strokes.length) return; strokes.length = 0; changed(); });
+// the two markers, as on the jar sheet: the one in use lifts and tips. The jam he dips in and the bead on his point go with it.
+function setPen(k) { penNow = k; for (const b of document.querySelectorAll('button.pen')) { const on = b.dataset.pen === k; b.setAttribute('aria-pressed', on); b.innerHTML = penSVG(b.dataset.pen, on); } paintBack(); changed(); }
+for (const b of document.querySelectorAll('button.pen')) b.addEventListener('click', () => { if (!live) setPen(b.dataset.pen); });
 // the page never zooms, scrolls or selects while he writes
 for (const ev of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) document.addEventListener(ev, e => { if (!e.target.closest || !e.target.closest('#keep')) e.preventDefault(); }, { passive: false });
 document.addEventListener('touchmove', e => { if (!e.target.closest('#keep')) e.preventDefault(); }, { passive: false });
 let lastEnd = 0; document.addEventListener('touchend', e => { const t = Date.now(); if (t - lastEnd < 320 && !e.target.closest('button,a')) e.preventDefault(); lastEnd = t; }, { passive: false });
 
-// ---------- the tools, drawn in the hand (the app's own rubber and paper plane; the back arrow in its scrawl) ----------
-$('undo').innerHTML = blobSVG({ size: 64, seed: 33, fill: '#C7B3F5', hatchCol: '#9C7BE6', inner: (R => scrawl([[66, 62], [60, 44], [44, 38], [30, 46]], R, 5.5) + scrawl([[40, 32], [29, 47], [45, 56]], R, 5.5))(rng(35)) }).replace(' width="64" height="64"', '');
-$('clear').innerHTML = blobSVG({ size: 64, seed: 39, fill: '#C7B3F5', hatchCol: '#9C7BE6', inner: `<g transform="translate(22 23) scale(1.2)">${rubberSVG(201).replace(/<\/?svg[^>]*>/g, '')}</g>` }).replace(' width="64" height="64"', '');
-$('send').innerHTML = blobSVG({ size: 76, seed: 45, fill: '#F49AC2', hatchCol: '#D2609A', inner: `<g transform="translate(19 21) scale(1.3)">${sendSVG(171).replace(/<\/?svg[^>]*>/g, '')}</g>` }).replace(' width="76" height="76"', '');
+// ---------- the tools: the jar sheet's own rubber and paper plane; the back arrow in its scrawl ----------
+$('clear').innerHTML = rubberSVG(201);
+$('send').innerHTML = sendSVG(171);
+$('undo').innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true" overflow="visible">${(R => scrawl([[37, 38], [35, 24], [25, 17], [13, 21]], R, 3.4, '#7A2370') + scrawl([[20, 12], [11, 22], [22, 29]], R, 3.4, '#7A2370'))(rng(35))}</svg>`;
 $('kx').innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${scrawl([[12, 12], [24, 25], [36, 37]], rng(51), 4.5, '#F7E9D7')}${scrawl([[36, 12], [24, 24], [12, 37]], rng(52), 4.5, '#F7E9D7')}</svg>`;
 
 // ---------- the picture: the card, and only the card ----------
 let pic = null, picT = 0, picBusy = null;
 function picture() {
   if (pic) return Promise.resolve(pic); if (picBusy) return picBusy;
-  const n = strokes.length, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  c.drawImage($('back'), 0, 0); c.drawImage($('ink'), 0, 0); c.drawImage($('mouse'), 0, 0);
-  return picBusy = new Promise((ok, no) => cv.toBlob(b => { picBusy = null; if (!b) return no(new Error('no picture')); const p = { blob: b, file: new File([b], 'maestro-card.jpg', { type: 'image/jpeg' }), w: W, h: H }; if (n === strokes.length && !live) pic = p; ok(p); }, 'image/jpeg', .9));
+  const n = strokes.length, pn = penNow, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.drawImage($('back'), 0, 0);
+  c.save(); c.translate(LAB.cx, LAB.cy); c.rotate(LAB.rot); c.drawImage(labEl, -labEl.width / 2, -labEl.height / 2); c.restore();
+  c.drawImage($('mouse'), 0, 0);
+  return picBusy = new Promise((ok, no) => cv.toBlob(b => { picBusy = null; if (!b) return no(new Error('no picture')); const p = { blob: b, file: new File([b], 'maestro-card.jpg', { type: 'image/jpeg' }), w: W, h: H }; if (n === strokes.length && pn === penNow && !live && ready) pic = p; ok(p); }, 'image/jpeg', .9));
 }
 // send: the share sheet with the picture and the link (Messages). The picture is made ahead (after each stroke), so the
 // share is asked for in the tap itself, which iPhones insist on.
@@ -298,13 +325,13 @@ $('klink').addEventListener('click', () => {
 });
 
 // ---------- begin ----------
-paintBack(); now();
-// the words wait for the app's fonts; if they come later, the words are done again in them (and the picture made again)
-const fonts = async () => { try { await Promise.all([document.fonts.load('400 150px "Londrina Solid"', NAME), document.fonts.load('700 60px "Caveat"', HOUSE)]); } catch (e) { } const was = lettering; paintBack(); if (lettering !== was) { pic = null; picture().catch(() => { }); } };
-fonts(); try { document.fonts.addEventListener('loadingdone', fonts); } catch (e) { }
-picture().catch(() => { });
+let ready = false;
+paintBack(); paintLabelNow(); paintRat();
+for (const b of document.querySelectorAll('button.pen')) b.innerHTML = penSVG(b.dataset.pen, b.dataset.pen === penNow);
 // (for the test, and for a look from the console)
-window.__card = { strokes, tip: () => tipNow, last: lastPoint, picture, LABEL, W, H, get lettering() { return lettering; }, get sentBy() { return sentBy; }, get ratMs() { return ratMs; }, get ratFull() { return ratFull; }, LINK };
+window.__card = { strokes, tip: () => tipNow, last: lastPoint, picture, LAB, W, H, get labRect() { return { w: labEl.width, h: labEl.height }; }, toCard, fromUV, get box() { return box; }, get pen() { return penNow; }, get ready() { return ready; }, get sentBy() { return sentBy; }, get ratMs() { return ratMs; }, get ratFull() { return ratFull; }, LINK };
+// the jar and the two dipping jars are the shelf's drawings made into pictures first; the card is whole when they're in
+Promise.all([jarImage(), dipImage(PENS.purple), dipImage(PENS.pink)]).then(([j, a, b]) => { ART.jar = j; ART.dip.purple = a; ART.dip.pink = b; paintBack(); ready = true; pic = null; return picture(); }).catch(() => { ready = true; });
 </script>
 </body>
 </html>
