@@ -255,7 +255,7 @@ function startAudio() {
       master.connect(comp); master.connect(conv); conv.connect(wet); wet.connect(comp); comp.connect(ac.destination);
       out = comp; verb = conv; tap = ac.createAnalyser(); tap.fftSize = 2048; comp.connect(tap);
       silentLoop(); keepStart();
-      if (started) setTimeout(() => { if (mode === 'conduct') orchStart(); else setBand(bandOn); if (mode === 'theremin') thInit(); }, 0);   // the page opens silent (a browser's rule); the first touch brings the band in
+      if (started) setTimeout(() => { if (mode === 'conduct') orchStart(); else if (mode !== 'strings' || playAsked) setBand(bandOn);   /* Dec 31 18:19: on the harp the first touch wakes the sound but not the band, so the harp and its theremin can be played alone; the band comes in with its play button */ if (mode === 'theremin') thInit(); }, 0);   // the page opens silent (a browser's rule); the first touch brings the band in
     } catch (e) { ac = null; }
   }
   if (ac && ac.state !== 'running') ac.resume().catch(() => {});
@@ -306,7 +306,7 @@ let STEP = 60 / 100 / 4; const CH = [
   { bass: 32, pad: [48, 51, 55, 60] },    // A flat major 7
   { bass: 39, pad: [53, 55, 58, 62] },    // E flat major 9
   { bass: 34, pad: [53, 58, 60, 62] } ];  // B flat add 9
-let bandOn = true, band = null, bandTimer = 0, stepN = 0, stepT = 0;
+let playAsked = false, bandOn = true, band = null, bandTimer = 0, stepN = 0, stepT = 0;
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 function bandInit() {
   if (band || !ac) return;
@@ -1864,8 +1864,10 @@ function thSoft(m, n, bloom = 0, fresh = false) {
   th.voices[0].os.forEach(o => { if (o.type !== want) o.type = want; o.frequency.setTargetAtTime(f, t, 0.09); }); th.sub.frequency.setTargetAtTime(f / 2, t, 0.09);
   th.voices.forEach((v, k) => v.g.gain.setTargetAtTime(k ? 0 : 1, t, 0.03));
   th.subg.gain.setTargetAtTime(0.1 + thFat * 0.7, t, 0.1); th.voices[0].os[0].detune.setTargetAtTime(-(3 + thFat * 9), t, 0.1); th.voices[0].os[1].detune.setTargetAtTime(4 + thFat * 9, t, 0.1);   // fat: more of the low octave, a wider note
-  th.lp.frequency.setTargetAtTime(SOFT_LP[n] + bloom * bloom * 3600, t, 0.18); th.wobble.gain.setTargetAtTime(SOFT_SHAKE[n] + bloom * 16, t, 0.2); th.fb.gain.setTargetAtTime(0.26 + thFar * 0.26 + bloom * 0.24, t, 0.1);
-  th.amp.gain.setTargetAtTime(SOFT_AMP[n] * (want === 'sawtooth' ? 0.8 : 1) * (0.4 + thLoud) * (1 + bloom * 1.1), t, fresh ? 0.55 : 0.14);   /* loud: from under half to nearly half again; it starts in the middle */     // strength changes slowly: a swell, not a jump
+  th.wobble.gain.setTargetAtTime(SOFT_SHAKE[n] + bloom * 16, t, 0.2); th.fb.gain.setTargetAtTime(0.26 + thFar * 0.26 + bloom * 0.24, t, 0.1);
+  const low = clamp((64 - m) / 18, 0, 1);   /* Dec 31 18:20: "Right now it's kind of quiet when you're low on the theremin": a small speaker gives little down there, so the low notes are played up to twice as hard and a little brighter, evening out by the E above middle C */
+  th.lp.frequency.setTargetAtTime(SOFT_LP[n] + bloom * bloom * 3600 + low * 700, t, 0.18);
+  th.amp.gain.setTargetAtTime(SOFT_AMP[n] * (want === 'sawtooth' ? 0.8 : 1) * (0.4 + thLoud) * (1 + bloom * 1.1) * (1 + low), t, fresh ? 0.55 : 0.14);   /* loud: from under half to nearly half again; it starts in the middle */     // strength changes slowly: a swell, not a jump
 }
 let thLock = null, thU = null, thInAt = 0, thFar = 0.25;
 function thSet(ms, vol, tone, summit) {
@@ -2080,7 +2082,11 @@ const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,
 const hands = { L: null, R: null };
 let reader = null, readerKit = null, chip = '', readerState = 'idle';
 const LIVE = true;                        // true on the à la jam site: the harp is the only room open
-if (LIVE) { document.getElementById('home').hidden = false; document.body.classList.add('live'); }   // the way back to the jams: the jar's lid
+if (LIVE) { document.getElementById('home').hidden = false; document.body.classList.add('live'); }
+/* Dec 31 18:19: "when you click on the jar lid, it crashes back to the play button and starts over at Jubilee". The lid was a plain link to the app's front door, so the app began again.
+   If you came here from the app (its pantry), the lid now goes back a page, so the phone can hand the app back as you left it; come from a text, it is the link it was. */
+document.getElementById('home').addEventListener('click', e => { try { const r = document.referrer ? new URL(document.referrer) : null;
+  if (r && r.origin === location.origin && !/(maestro|conduct|plum|mingus|theraharp)\.html|\/send\//.test(r.pathname) && history.length > 1) { e.preventDefault(); history.back(); } } catch (err) { } });   // the way back to the jams: the jar's lid
 let opening = null;
 let camOn = false, started = false, lastVT = -1, trackMs = 0, fps = 0, fCount = 0, fT0 = 0;
 
@@ -2276,6 +2282,9 @@ function lift(e) {
 for (const ev of ['touchstart', 'touchend']) canvas.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 for (const ev of ['dblclick', 'gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+/* Dec 31 18:19: "when you open up the TheraHarp, it doesn't let you play the theremin until you hit play on the track, which it should". An iPhone only lets sound begin when a touch ENDS (or on a click), not when a finger
+   comes down, and the page asked only as the finger came down: so nothing sounded until the play button's click. Now any finished touch wakes the sound (the band still waits for its play button). */
+for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, () => { if (!started) return; if (!ac) startAudio(); else if (ac.state !== 'running') ac.resume().catch(() => {}); }, { capture: true, passive: true });
 canvas.addEventListener('dblclick', e => { if (!started || mode !== 'conduct' || tryTurn) return; const p = at(e), c = tryOn() ? tryAim(p) : aimAt(p.x, p.y); if (c && c !== ALL && performance.now() - (c.dblAt || 0) > 700) secCycle(c); });   /* ART4: a mouse's double click, however unhurried; not a second switch if the two taps already made one */
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -2547,7 +2556,7 @@ function jarScene(now) {
 }
 $('touch').addEventListener('click', () => openJar(false));
 $('wideBtn').addEventListener('click', () => setStage(!stageWide));
-$('playBtn').addEventListener('click', () => { const fresh = !ac, asleep = !ac || ac.state !== 'running'; startAudio(); if (asleep && !fresh && (mode === 'conduct' ? oLive : bandLive)) { showPlay(); return; }   /* it was only waiting for a touch: this press is the play */ if (mode !== 'conduct') { if (fresh) { bandOn = true; return; } if (bandLive) { bandOn = false; bandPlay(false); } else setBand(true); return; }   /* stopping here keeps the band's name on its button, so play brings the same one back */ if (!orch) { orchStart(); return; } if (oLive && !MINGUS && tryOn() && !tryCon && SMP) { tryConclude(); return; }   /* ART5 */ orchPause(!oPaused); });
+$('playBtn').addEventListener('click', () => { playAsked = true; const fresh = !ac, asleep = !ac || ac.state !== 'running'; startAudio(); if (asleep && !fresh && (mode === 'conduct' ? oLive : bandLive)) { showPlay(); return; }   /* it was only waiting for a touch: this press is the play */ if (mode !== 'conduct') { if (fresh) { bandOn = true; return; } if (bandLive) { bandOn = false; bandPlay(false); } else setBand(true); return; }   /* stopping here keeps the band's name on its button, so play brings the same one back */ if (!orch) { orchStart(); return; } if (oLive && !MINGUS && tryOn() && !tryCon && SMP) { tryConclude(); return; }   /* ART5 */ orchPause(!oPaused); });
 $('menuBtn').addEventListener('click', () => openDrawer($('drawer').hidden));
 function stepPick(d) {                     // the arrows: the next piece in Maestro, the next band in the other rooms
   startAudio();
