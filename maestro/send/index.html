@@ -60,7 +60,7 @@ button.t:active svg{transform:translate(1px,2px)}
     <canvas id="mouse" width="1200" height="1500"></canvas>
   </div>
   <div id="tools">
-    <div class="l"><button class="t idle" id="clear" type="button" data-w="erase" aria-label="wipe the label"></button><button class="t pen" id="penP" type="button" data-pen="purple" data-w="purple" aria-label="the purple pen" aria-pressed="true"></button><button class="t pen" id="penK" type="button" data-pen="pink" data-w="pink" aria-label="the pink pen" aria-pressed="false"></button><button class="t idle" id="undo" type="button" data-w="undo" aria-label="take back the last stroke"></button></div>
+    <div class="l"><button class="t idle" id="clear" type="button" data-w="erase" aria-label="wipe the label"></button><button class="t pen" id="penP" type="button" data-pen="purple" data-w="purple" aria-label="the purple pen" aria-pressed="true"></button><button class="t pen" id="penK" hidden style="display:none" type="button" data-pen="pink" data-w="pink" aria-label="the pink pen" aria-pressed="false"></button><button class="t idle" id="undo" type="button" data-w="undo" aria-label="take back the last stroke"></button></div>
     <button class="t" id="send" type="button" data-w="send" aria-label="send the card"></button>
   </div>
 </div></div>
@@ -183,8 +183,8 @@ function paintBack() {
   c.fillStyle = '#E0A12E'; poly(c, lid); c.fill(); stroke2(c, R, ringOf(lid, 2), '#2A1A22', 5, 1, 2, true); stroke2(c, R, seg(lx - 38, ly + 3, lx + 36, ly + 7, 3), '#2A1A22', 2.4, .55);
   const dip = ART.dip[penNow]; if (dip) { const k = DIP.w / 64 / 4; c.drawImage(dip, DIP.cx - 40 * k * 4, FLOOR - DIP.box + 3 - 77 * k * 4, 336 * k, 336 * k); }   // (its foot, y 95 of its drawing, on the matchbox)
   { const col = PENS[penNow], x = DIP.cx + 46, y = FLOOR - DIP.box + 15; c.fillStyle = col; c.beginPath(); c.ellipse(x, y, 9, 6, -.2, 0, 7); c.fill(); stroke2(c, R, Array.from({ length: 9 }, (_, i) => [x + Math.cos(i / 9 * 6.283) * 9, y + Math.sin(i / 9 * 6.283) * 6]), '#2A1A22', 2.6, .9, 1, true); }   // a drop that got away
-  handWord(c, NAME, 446, 392, 210, 61);
-  handWord(c, 'Happy New Year!', 520, 178, 124, 73, '#C2407E', '#F49AC2', -2);   // Henry, Dec 31 16:53: "I think we should have like a Happy New Year's in the picture"
+  handWord(c, NAME, 600, 400, 250, 61);   // 17:34: "let's have Maestro kind of centered and bigger under Happy New Year"
+  handWord(c, 'Happy New Year!', 600, 170, 124, 73, '#C2407E', '#F49AC2', -2);   // Henry, Dec 31 16:53: "I think we should have like a Happy New Year's in the picture"
   handWord(c, HOUSE, 150, FLOOR + 78, 64, 67, '#4E3350', '#C2407E', -3);
 }
 
@@ -196,14 +196,20 @@ function paintLabelNow() {
   LABEL_JAR.label.ink = live ? [...strokes, live] : strokes;
   box = paintLabel(c, LABEL_JAR, LAB.m, LAB.m, LAB.w, LAB.h, { live: true, prompt: 'x' }).box;   // (live: an empty label has no words on it; the shapes keep clear of what's written)
   LABEL_JAR.label.ink = strokes;
+  // Henry, Dec 31 17:34: "let's put a pink background on the label to make it more cool and just have it be purple font for making the Maestro labels": the label's paper washed pink (only where the label is)
+  const t = pinkT || (pinkT = document.createElement('canvas')); t.width = labEl.width; t.height = labEl.height; const q = t.getContext('2d');
+  q.globalCompositeOperation = 'source-over'; q.drawImage(labEl, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = '#F9BFD9'; q.fillRect(0, 0, t.width, t.height); q.globalCompositeOperation = 'destination-in'; q.drawImage(labEl, 0, 0);
+  c.clearRect(0, 0, labEl.width, labEl.height); c.drawImage(t, 0, 0);
 }
+let pinkT = null;
 // card pixels <-> the label's own (it sits a hair tilted)
 const cs = Math.cos(LAB.rot), sn = Math.sin(LAB.rot);
 const toLab = ([x, y]) => { const dx = x - LAB.cx, dy = y - LAB.cy; return [labEl.width / 2 + dx * cs + dy * sn, labEl.height / 2 - dx * sn + dy * cs]; };
 const toCard = ([x, y]) => { const dx = x - labEl.width / 2, dy = y - labEl.height / 2; return [LAB.cx + dx * cs - dy * sn, LAB.cy + dx * sn + dy * cs]; };
 const toUV = ([x, y]) => [(x - box.x) / box.w, (y - box.y) / box.h], fromUV = ([u, v]) => [box.x + u * box.w, box.y + v * box.h];
 // Henry, Dec 31 17:24 (his arm lay across the name when the last stroke ended at the left): "the conductor wand should be to the right". While you write he follows your finger; when you lift, the tip rests on the ink furthest to the right, so his arm is short and the name is clear.
-const lastPoint = () => { if (live) return toCard(fromUV(live.p[live.p.length - 1])); let b = null; for (const s of strokes) for (const q of s.p) if (!b || q[0] > b[0]) b = q; return b ? toCard(fromUV(b)) : null; };
+const ARTMODE = /[?&]art\b/.test(location.search);   // for making the link's picture: nothing written, his wand resting at the label's right
+const lastPoint = () => { if (ARTMODE && !live && !strokes.length) return toCard(fromUV([.93, .6])); if (live) return toCard(fromUV(live.p[live.p.length - 1])); let b = null; for (const s of strokes) for (const q of s.p) if (!b || q[0] > b[0]) b = q; return b ? toCard(fromUV(b)) : null; };
 
 // ---------- the mouse ----------
 // Waiting: the skewer's point just out of the dipping jar, a bead of jam on it, his eyes on the label.
@@ -304,6 +310,9 @@ function picture() {
 let sentBy = '';
 function share(p) {
   // Henry, Dec 31 16:53: "when I just tried to send a card, it didn't send the picture; it just sent the link". An iPhone given a picture and a url keeps only the url, so the link goes as the message's words beside the picture; if that is refused, the picture alone.
+  // Henry, Dec 31 17:34: "what we want is for it to be a link with just the image above it. That's the mouse writing their name on the label". Once the helper answers
+  // that it can (its /c/ping says maestro), only the link is sent: its own picture is the jar with what was written, drawn from the link itself (nothing is stored).
+  if (linkOK && strokes.length && navigator.share) { sentBy = 'share:link'; return navigator.share({ url: inkLink() }); }
   const data = { files: [p.file], text: LINK }, alt = { files: [p.file] };
   const can = d => { try { return !!navigator.canShare && navigator.canShare(d); } catch (e) { return false; } };
   const d = can(data) ? data : can(alt) ? alt : null;
@@ -321,7 +330,7 @@ let kUrl = '';
 function keep(p) { sentBy = 'keep'; if (kUrl) URL.revokeObjectURL(kUrl); kUrl = URL.createObjectURL(p.blob); $('kimg').src = kUrl; $('ksave').href = kUrl; $('kurl').textContent = ''; $('keep').classList.add('on'); }
 $('kx').addEventListener('click', () => $('keep').classList.remove('on'));
 $('klink').addEventListener('click', () => {
-  const show = () => { $('kurl').textContent = LINK; };
+  const LINK = linkNow(); const show = () => { $('kurl').textContent = LINK; };
   if (navigator.share) navigator.share({ url: LINK }).catch(err => { if (!err || err.name !== 'AbortError') show(); });
   else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LINK).then(() => { $('kurl').textContent = 'copied: ' + LINK; }, show);
   else show();
@@ -332,7 +341,18 @@ let ready = false;
 paintBack(); paintLabelNow(); paintRat();
 for (const b of document.querySelectorAll('button.pen')) b.innerHTML = penSVG(b.dataset.pen, b.dataset.pen === penNow);
 // (for the test, and for a look from the console)
-window.__card = { strokes, tip: () => tipNow, last: lastPoint, picture, LAB, W, H, get labRect() { return { w: labEl.width, h: labEl.height }; }, toCard, fromUV, get box() { return box; }, get pen() { return penNow; }, get ready() { return ready; }, get sentBy() { return sentBy; }, get ratMs() { return ratMs; }, get ratFull() { return ratFull; }, LINK };
+// the helper (the app's own, gift.js CARD_HOST): asked once, as the page opens, whether it can make Maestro's picture
+const CARD_HOST = 'https://jam-mail.alajam.workers.dev'; let linkOK = false;
+try { fetch(CARD_HOST + '/c/ping', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { linkOK = !!(j && j.maestro); }, () => { }); } catch (e) { }
+// the writing, packed as the app packs a label (gift.js packInk): a pen's letter, then two base64 digits a point, strokes joined by '.'
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', q6 = v => B64[Math.max(0, Math.min(63, Math.round((v + .08) / 1.16 * 63)))];
+function rdp(pts, eps) { if (pts.length < 3) return pts.slice(); const a = pts[0], b = pts[pts.length - 1], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1e-9; let far = 0, at = 0;
+  for (let i = 1; i < pts.length - 1; i++) { const d = Math.abs(dy * pts[i][0] - dx * pts[i][1] + b[0] * a[1] - b[1] * a[0]) / L; if (d > far) { far = d; at = i; } }
+  return far <= eps ? [a, b] : rdp(pts.slice(0, at + 1), eps).slice(0, -1).concat(rdp(pts.slice(at), eps)); }
+function packInk(eps) { return strokes.filter(t => t.p && t.p.length).map(t => { let out = '', last = ''; for (const [x, y] of rdp(t.p, eps)) { const pt = q6(x) + q6(y); if (pt !== last) out += pt; last = pt; } return 'p' + out; }).join('.'); }
+function inkLink() { let i = '', eps = .004; for (let k = 0; k < 9; k++, eps *= 1.6) { i = packInk(eps); if (i.length <= 1500) break; } return CARD_HOST + '/c?m=1&i=' + encodeURIComponent(i.slice(0, 1700)); }
+const linkNow = () => linkOK && strokes.length ? inkLink() : LINK;
+window.__card = { strokes, inkLink, get linkOK() { return linkOK; }, set linkOK(v) { linkOK = v; }, tip: () => tipNow, last: lastPoint, picture, LAB, W, H, get labRect() { return { w: labEl.width, h: labEl.height }; }, toCard, fromUV, get box() { return box; }, get pen() { return penNow; }, get ready() { return ready; }, get sentBy() { return sentBy; }, get ratMs() { return ratMs; }, get ratFull() { return ratFull; }, LINK };
 // the jar and the two dipping jars are the shelf's drawings made into pictures first; the card is whole when they're in
 Promise.all([jarImage(), dipImage(PENS.purple), dipImage(PENS.pink)]).then(([j, a, b]) => { ART.jar = j; ART.dip.purple = a; ART.dip.pink = b; paintBack(); ready = true; pic = null; return picture(); }).catch(() => { ready = true; });
 </script>
