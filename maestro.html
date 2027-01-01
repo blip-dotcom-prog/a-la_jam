@@ -1144,7 +1144,8 @@ function hangOff() { if (!oHang) return; oHang = false; const t = ac.currentTime
 /* Dec 31 17:03: "add the simple instruction for people to click on sections to feature them and to adjust them, so that they know that they have the baton where they can make some changes, the hand where they can move by feel, and then they can actually click on sections to tweak": the hand, the baton, then the sections, one line at a time, each gone once you have done it */
 const MOVES = MINGUS ? [['glove', 'push the hand to move the sound'], ['baton', 'move the baton: slow, fast, groove'], ['solo', 'hold a player to feature them'], ['drag', 'drag a player up or down']] : [['glove', 'push the hand to move the sound'], ['baton', 'move the baton: slow, fast, groove'], ['solo', 'hold a section to feature it'], ['tap', 'tap a section to change how it plays'], ['drag', 'drag a section up or down']];   /* ART5: three, and nothing else is written */
 let learned = {}; try { learned = JSON.parse(localStorage.getItem((MINGUS ? 'alajam.mingus.learned' : 'alajam.maestro.learned')) || '{}') || {}; } catch (e) {}
-function learn(k) { if (learned[k]) return; learned[k] = 1; try { localStorage.setItem((MINGUS ? 'alajam.mingus.learned' : 'alajam.maestro.learned'), JSON.stringify(learned)); } catch (e) {} }
+const didNow = {}; let noteGone = 0;
+function learn(k) { didNow[k] = 1; if (learned[k]) return; learned[k] = 1; try { localStorage.setItem((MINGUS ? 'alajam.mingus.learned' : 'alajam.maestro.learned'), JSON.stringify(learned)); } catch (e) {} }
 function setLevel(c, n) {
   if (MINGUS) { mgLevel(c, n); return; }
   if ((!oLive && !oPaused) || c.n === n) return; if (n > c.n) artUp(c);   /* ART: the mouse turns to whoever you bring up */ const was5 = artLit(c); if (!c.n && n) c.mineArt = c.mineArt === 2 ? 1 : 0; c.n = n; tryAuto(c, was5);   /* ART5 */ const t = ac.currentTime;   // while it is stopped you can still set every section, ready for the start
@@ -1807,7 +1808,11 @@ function orchDraw(now, coarse) {
   ctx.font = `700 ${Math.round(clamp(g.RX * 0.055, 12, 22))}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (!tryOn()) podMarks(g, line, at); tempoDraw(at); placePlay();
   if (!camOn) {                                                                               // one quiet line: the next move you have not tried yet
     const mv = oLive ? MOVES.find(m => !learned[m[0]]) : null;
-    if (mv && tryOn()) tryHint(mv[1], 0.85 * clamp((now - hintAt) / 600, 0, 1)); else   /* ART3, ART4 */
+    if (tryOn()) {   /* Dec 31 17:07: "Let's just show the notes right away when people start, and let's make it really simple… use the baton and the hand." Two short lines, there from the moment the page opens, on every visit; they go once you have used the hand or the baton and touched a section, or after a minute of playing */
+      if (!noteGone && (((didNow.glove || didNow.baton) && (didNow.solo || didNow.tap || didNow.drag)) || (oLive && hintAt && now - hintAt > 60000))) noteGone = now;
+      const a = 0.85 * (noteGone ? 1 - clamp((now - noteGone) / 800, 0, 1) : 1), h = tryGeo().hint;
+      if (a > 0.01 && !h.top) { label('use the baton and the hand', h.x, h.y - 12, 20, '#C7B3F5', a); label(MINGUS ? 'hold or drag a player' : 'tap or hold a section', h.x, h.y + 11, 20, '#C7B3F5', a); }
+    } else
     if (mv) label(mv[1], W / 2, W < H ? H - 30 : H - 38, W < H ? 20 : 17, '#C7B3F5', 0.85 * clamp((now - hintAt) / 600, 0, 1));   /* on its side: under the tempo, between slow and fast */
   }
   artBeat(now, at, line);   /* ART2 */
@@ -2004,7 +2009,7 @@ const mk = (ax, ay, bx, by, note, now) => ({ ax, ay, bx, by, note, armAt: now + 
 function commit(d, now) {
   const len = Math.hypot(d.bx - d.ax, d.by - d.ay);
   if (len < LMIN * M * 0.7) return;       // too short to be a string
-  const s = mk(d.ax / W, d.ay / H, d.bx / W, d.by / H, noteAt((d.ay + d.by) / 2), now);
+  const s = mk(d.ax / W, d.ay / H, d.bx / W, d.by / H, noteFor(len), now);   /* Dec 31 17:07: "make sure longer strings are lower, shorter strings are higher": the string's length is its note again, on any size of screen (since Dec 30 it had been how high on the screen it was drawn) */
   strings.push(s);
   if (strings.length > MAXS) hush(strings.shift(), 0.08);
   pluck(s, 0.3, d.who || 'R', now); s.played = false;   // it twangs softly as you let go
@@ -2419,7 +2424,7 @@ function draw(now) {
     // (Henry, Dec 30, 11:49: "have the note names only show up when you draw. Once the notes are up on the screen, let's just have them play")
   }
   if (draft) {
-    const len = Math.hypot(draft.bx - draft.ax, draft.by - draft.ay), ok = len >= LMIN * M * 0.7, n = noteAt((draft.ay + draft.by) / 2);
+    const len = Math.hypot(draft.bx - draft.ax, draft.by - draft.ay), ok = len >= LMIN * M * 0.7, n = noteFor(len);
     drawString(draft.ax, draft.ay, draft.bx, draft.by, n, now, null);
     if (ok) label(nameOf(n), (draft.ax + draft.bx) / 2, (draft.ay + draft.by) / 2 - 26, 34, COL.L);
   }
