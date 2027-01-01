@@ -1290,6 +1290,8 @@ const ART_DRAW = {
     for (const k of [-0.36, -0.13, 0.13, 0.36]) artInk(x, [k, -0.17 + Math.sqrt(1 - k * k / 0.2025) * 0.13, k, -0.1 + Math.sqrt(1 - k * k / 0.2025) * 0.13], u, { w: Math.max(1.2, u * 0.03), once: 1 });   /* the lugs */
   },
   /* ----- the marks: how a section is playing, said without words ("put a bow and a pizzicato finger, so you can choose between the two or whatever the action item is for that section") ----- */
+  /* Dec 31 18:47: "the bow when it's across the sections, it looks like a no sign. So we should put the bow to the side… so it doesn't look like the instrument's turned off": the same bow, stood up beside the instrument */
+  bowup: (x, u) => { x.save(); x.rotate(-0.62); x.scale(0.8, 0.8); ART_DRAW.bow(x, u); x.restore(); },
   bow: (x, u) => {
     artInk(x, [-0.4, 0.3, 0.4, -0.38], u, { w: Math.max(1, u * 0.035), col: '#F7C9DD', under: 1, once: 1 });   /* the hair */
     artInk(x, [-0.45, 0.2, -0.1, -0.08, 0.42, -0.44], u, { w: Math.max(1.5, u * 0.06), col: ART_CREAM, under: 1, once: 1 });   /* the stick */
@@ -1310,7 +1312,7 @@ const ART_DRAW = {
   roll: (x, u) => { for (const [a, b, c, d] of [[0.42, -0.44, -0.2, 0.02], [-0.42, -0.44, 0.2, 0.02]]) { artInk(x, [a, b, c, d], u, { w: Math.max(1.4, u * 0.06), col: ART_CREAM, under: 1, once: 1 }); artDot(x, c * u, d * u, Math.max(2.2, u * 0.13), '#F49AC2'); } artInk(x, [-0.42, 0.36, -0.28, 0.26, -0.14, 0.4, 0, 0.26, 0.14, 0.4, 0.28, 0.26, 0.42, 0.36], u, { w: Math.max(1.2, u * 0.05), col: '#F7C9DD', under: 1, once: 1 }); },   /* both mallets, and the roll's wavy line */
   ring: (x, u) => { const P = []; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; P.push(Math.cos(a) * 0.45, Math.sin(a) * 0.45); } artInk(x, P, u, { close: 1, fill: '#F49AC2', seed: 91, w: Math.max(1.4, u * 0.055) }); x.save(); artPath(x, P, u, 1, 91, 0, 0); x.clip(); x.strokeStyle = '#C2407E'; x.globalAlpha = 0.4; x.lineWidth = 1; for (let i = -4; i < 5; i++) { x.beginPath(); x.moveTo(i * u * 0.13 - u * 0.2, u * 0.5); x.lineTo(i * u * 0.13 + u * 0.3, -u * 0.5); x.stroke(); } x.restore(); },   /* the one in use sits on a pink button, hatched: lit without a glow */
 };
-const ART_W = { violin: 0.5, viola: 0.56, cello: 0.6, dbass: 0.62, horn: 1.1, oboe: 0.3, timp: 1.02 };   /* how wide each is, as a share of its height */
+const ART_W = { bowup: 0.5, violin: 0.5, viola: 0.56, cello: 0.6, dbass: 0.62, horn: 1.1, oboe: 0.3, timp: 1.02 };   /* how wide each is, as a share of its height */
 const ART_SIZE = { violin: 0.82, viola: 0.9, cello: 1, dbass: 1.08, horn: 0.8, oboe: 1, timp: 0.74 };
 const ART_OF = { violins: 'violin', violas: 'viola', cellos: 'cello', basses: 'dbass', horns: 'horn', woodwinds: 'oboe' /* (Dec 30: "Especially oboe. I love oboe") */, timpani: 'timp' };   /* ART2 (Henry, Dec 31, 11:43: "let's just show one instrument per section. I think having two makes it too confusing") */
 const ART_MARK = { horns: ['bell', 'mute'], woodwinds: ['long', 'short'], timpani: ['hit', 'roll'] };
@@ -1354,8 +1356,8 @@ function artSec(c, g, p, k, now) {             /* a section's instruments, its n
   for (let i = 0; i < L.ni; i++) {             /* ("draw instruments in our art style") they hop on the section's own notes */
     const s = L.spr[i], fb = ART_RM.matches ? 1 : (now - (c.flipAt || 0)) / 260, hop = b * (4 + s.h * 0.05) + (fb < 1 ? Math.sin(fb * Math.PI) * 8 : 0);   /* ART5: a small bounce when a tap turns it over */ ctx.drawImage(s.cv, Math.round((L.ix[i] + L.ox[i] * hop - s.w / 2) * dpr) / dpr, Math.round((L.iy[i] + L.oy[i] * hop - s.h / 2) * dpr) / dpr, s.w, s.h);   /* on whole pixels: a straight copy */
     if (!MINGUS) {   /* ART5 (15:54: "I like that you can tap each section… we should make it more intuitive. And we don't need to show necessarily as many things on each section"): the instrument itself says how it is being played. The bow lies across the strings' instrument, or little pluck marks spring from its strings; a mute sits in the horn's bell; a long breath or three short dots by the oboe; one mallet or two rolling by the drum */
-      const lit = artLit(c), str = STR.includes(c.id), mk = str ? (lit ? 'ptick' : 'bow') : c.id === 'horns' ? (lit ? 'hplug' : null) : c.id === 'woodwinds' ? (lit ? 'short' : 'long') : lit ? 'roll' : 'hit';
-      if (mk) { const z = Math.round(mk === 'bow' ? s.h * 0.8 : mk === 'ptick' ? s.h : Math.max(15, s.h * (str ? 0.4 : c.id === 'horns' ? 0.42 : c.id === 'woodwinds' ? 0.36 : 0.5))), q = artSprite(mk, z), dx = mk === 'bow' ? s.w * 0.08 : str ? 0 : c.id === 'horns' ? s.h * 0.4 : c.id === 'woodwinds' ? s.w * 0.5 + z * 0.62 : s.w * 0.44, dy = mk === 'bow' ? s.h * 0.12 : str ? 0 : c.id === 'horns' ? -s.h * 0.3 : c.id === 'woodwinds' ? -s.h * 0.05 : -s.h * 0.44;
+      const lit = artLit(c), str = STR.includes(c.id), mk = str ? (lit ? 'ptick' : 'bowup') : c.id === 'horns' ? (lit ? 'hplug' : null) : c.id === 'woodwinds' ? (lit ? 'short' : 'long') : lit ? 'roll' : 'hit';
+      if (mk) { const z = Math.round(mk === 'bowup' ? s.h * 0.9 : mk === 'bow' ? s.h * 0.8 : mk === 'ptick' ? s.h : Math.max(15, s.h * (str ? 0.4 : c.id === 'horns' ? 0.42 : c.id === 'woodwinds' ? 0.36 : 0.5))), q = artSprite(mk, z), dx = mk === 'bowup' ? s.w * 0.5 + z * 0.1 : mk === 'bow' ? s.w * 0.08 : str ? 0 : c.id === 'horns' ? s.h * 0.4 : c.id === 'woodwinds' ? s.w * 0.5 + z * 0.62 : s.w * 0.44, dy = mk === 'bowup' ? s.h * 0.06 : mk === 'bow' ? s.h * 0.12 : str ? 0 : c.id === 'horns' ? -s.h * 0.3 : c.id === 'woodwinds' ? -s.h * 0.05 : -s.h * 0.44;
         ctx.drawImage(q.cv, Math.round(L.ix[i] + L.ox[i] * hop + dx - q.w / 2), Math.round(L.iy[i] + L.oy[i] * hop + dy - q.h / 2), q.w, q.h); } }
   }
   ctx.globalAlpha = 1; label(name, L.nx, L.ny, px, theme.ink, c.n ? 1 : 0.65);
