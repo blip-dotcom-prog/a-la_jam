@@ -2103,13 +2103,15 @@ if (LIVE) { document.getElementById('home').hidden = false; document.body.classL
 document.getElementById('home').addEventListener('click', e => { try { if (window.parent !== window) { e.preventDefault(); window.parent.postMessage({ alajam: 'close' }, location.origin); return; }   /* opened over the app (v234): the app takes this page off and is as it was left */
 } catch (err) { } });   /* otherwise it is a link to the app's wall of jars (Jan 1 00:38: "It doesn't go to the wall of jars when you click on the jar lid"); going back a page (Dec 31) came back to the start when the phone had let the app go */   // the way back to the jams: the jar's lid
 let opening = null;
-let camOn = false, started = false, lastVT = -1, trackMs = 0, fps = 0, fCount = 0, fT0 = 0;
+let slowLooks = 0, camOn = false, started = false, lastVT = -1, trackMs = 0, fps = 0, fCount = 0, fT0 = 0;
 
+/* CAM4 (Jan 1 08:48: "The camera mode isn't really working on the phone"): on phones the graphics chip is slow to start and can see no hands at all; others who made this work read on the plain processor there */
+const handheld = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
 async function makeReader(want) {
   const { HandLandmarker, files } = readerKit;
   const opts = delegate => ({
     baseOptions: { modelAssetBuffer: readerKit.model.slice(), delegate },
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: mode === 'conduct' ? 0.3 : 0.5, minHandPresenceConfidence: mode === 'conduct' ? 0.3 : 0.5, minTrackingConfidence: mode === 'conduct' ? 0.3 : 0.5   /* CAM1 */
+    runningMode: 'VIDEO', numHands: mode === 'conduct' ? 1 : 2 /* CAM4: asked for two and shown one, the reader goes looking for the other on every look, which is most of its work */, minHandDetectionConfidence: mode === 'conduct' ? 0.3 : 0.5, minHandPresenceConfidence: mode === 'conduct' ? 0.3 : 0.5, minTrackingConfidence: mode === 'conduct' ? 0.3 : 0.5   /* CAM1 */
   });
   const order = want === 'CPU' ? ['CPU'] : ['GPU', 'CPU'];
   for (const dgt of order) {
@@ -2124,7 +2126,7 @@ async function loadReader() {
     if (LIVE) { try { const r = await fetch('maestro/hand_landmarker.task'); if (r.ok) model = new Uint8Array(await r.arrayBuffer()); } catch (e) {} }
     if (!model) { const b64 = (await import('./maestro/hand_model.mjs')).default, bin = atob(b64); model = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) model[i] = bin.charCodeAt(i); }
     readerKit = { HandLandmarker: mod.HandLandmarker, model, files: await mod.FilesetResolver.forVisionTasks('maestro/wasm') };
-    await makeReader(/cpu/.test(location.hash) ? 'CPU' : 'GPU');
+    await makeReader(/gpu/.test(location.hash) ? 'GPU' : /cpu/.test(location.hash) || handheld ? 'CPU' : 'GPU');
     readerState = 'ready'; if (!started) $('msg').textContent = '';
   } catch (e) {
     readerState = 'failed'; console.error('hand reader', e);
@@ -2176,13 +2178,25 @@ function onHands(res, now) {
     if (!blink) { commit(draft, now); draft = null; }
   }
 }
+/* CAM4: the reader's eye. Its palm finder cannot see a hand that fills the picture, and with the phone in your other hand yours does: of 24 real close-up hands it found 1 or 2, and 22 of the same hands shown smaller.
+   So the orchestra's picture goes to it on a card: while no hand is found, each look tries another size (small, whole, middle); the size that finds your hand is kept for as long as it is followed. */
+const EYE = { zs: [0.5, 1, 0.7], i: 0, miss: 0, cv: null };
+function eyeLook(now) {
+  const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 640 / Math.max(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k), z = EYE.zs[EYE.i];
+  if (!EYE.cv) { EYE.cv = document.createElement('canvas'); EYE.g = EYE.cv.getContext('2d'); } const c = EYE.cv, g = EYE.g; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  if (z < 1) { g.fillStyle = '#777'; g.fillRect(0, 0, w, h); } g.drawImage(video, w * (1 - z) / 2, h * (1 - z) / 2, w * z, h * z);
+  const res = reader.detectForVideo(c, now), lm = res.landmarks || [];
+  if (lm.length) EYE.miss = 0; else if (++EYE.miss > 1) EYE.i = (EYE.i + 1) % EYE.zs.length;
+  return z === 1 ? res : { landmarks: lm.map(l => l.map(p => ({ x: (p.x - 0.5) / z + 0.5, y: (p.y - 0.5) / z + 0.5, z: (p.z || 0) / z }))), handedness: res.handedness || res.handednesses, worldLandmarks: res.worldLandmarks };
+}
 function look(now) {
   if (!camOn || !reader || video.readyState < 2 || video.currentTime === lastVT) return;
   lastVT = video.currentTime;
   const t0 = performance.now(); let res = null;
-  try { res = reader.detectForVideo(video, now); }
+  try { res = mode === 'conduct' ? eyeLook(now) : reader.detectForVideo(video, now); }
   catch (e) { console.error('look', e); if (chip === 'GPU') { reader = null; makeReader('CPU').catch(() => { readerState = 'failed'; }); } return; }
   const ms = performance.now() - t0; trackMs = trackMs ? trackMs * 0.9 + ms * 0.1 : ms;
+  if (chip === 'GPU' && !/gpu/.test(location.hash) && ms > 90) { if (++slowLooks === 12) { trackMs = 0; makeReader('CPU').then(meter).catch(() => {}); } } else if (ms < 60) slowLooks = 0;   /* a graphics chip that is this slow is no help: change over, once */
   onHands(res, now);
   fCount++; if (now - fT0 > 1000) { fps = Math.round(fCount * 1000 / (now - fT0)); fCount = 0; fT0 = now; meter(); }
 }
@@ -2675,7 +2689,7 @@ const THERA = /harp/.test(location.hash), THERA_LID = "<svg class=\"lidsvg\" vie
      csIntake (what the reader saw, its sureness, the rate) -> csNorm (measured against the hand's own size) -> csFollow (one hand, by where it is) -> csSmooth (One-Euro)
      -> csFit (your own reach becomes the stage) -> csFeat (point, speed, what it is over) -> csState (lost, seen, over, taken, clutch) -> csMove (steps, never to silence).
    Nothing your hand does can stop them, silence anyone or touch the tempo. With the camera off none of this runs and nothing is wired in. The orchestra only (not Plum, not the harp). */
-const CSK = { floor: 0 /* the reader's only sureness is left hand against right, which we never use; it falls just as a hand closes, so dropping on it lost the very looks that matter */, fcP: 1.6, betaP: 5, fcO: 4, dfc: 1, closeAt: 0.28, openAt: 0.55, pinAt: 0.25, pinOff: 0.4, sideAt: 1, sideOut: 2.5, agree: 2, agreeMs: 60, step: 0.8, hold: 220, lostMs: 700, settleMs: 450, stillMs: 250, stillSp: 1.5, side: 1.5, hw: [3, 6.5], hh: [2.6, 5.5], shrink: 60 };   /* every setting of the reading, in one place (sizes are in hands: wrist to middle knuckle) */
+const CSK = { floor: 0 /* the reader's only sureness is left hand against right, which we never use; it falls just as a hand closes, so dropping on it lost the very looks that matter */, fcP: 1.6, betaP: 5, fcO: 4, dfc: 1, closeAt: 0.28, openAt: 0.55, pinAt: 0.33, pinOff: 0.48, sideAt: 1, sideOut: 2.5, agree: 2, agreeMs: 60, step: 0.8, hold: 220, lostMs: 700, settleMs: 450, stillMs: 250, stillSp: 1.5, side: 1.5, reach: [7, 6] };   /* every setting of the reading, in one place (sizes are in hands: wrist to middle knuckle) */
 const CS = { on: false, mode: 'closed', in: { t: -1e9, n: 0, fps: 0, hands: [], dropped: 0, c: 0 }, at: null, swaps: 0, f: null, box: null, st: 'lost', fist: '?', sel: null, rest: 0, letT: -1e9, trail: [], mir: false, log: [], ms: 0, see: false, rec: null, recOut: '', rp: null, vid: null, onT: 0, uiT: 0 };
 const csOn = () => camOn && mode === 'conduct' && !MINGUS;
 const CS_BACK = ['horns', 'woodwinds', 'timpani'], CS_FRONT = ['violins', 'violas', 'cellos', 'basses'];
@@ -2705,7 +2719,7 @@ function csIntake(res, t) {
 function csNorm(h) {
   const p = h.pts, asp = W / H, d = (a, b) => Math.hypot((p[a].x - p[b].x) * asp, p[a].y - p[b].y), w = h.w, d3 = (a, b) => Math.hypot(w[a].x - w[b].x, w[a].y - w[b].y, (w[a].z || 0) - (w[b].z || 0)), D = w ? d3 : d;
   h.s = Math.max(d(0, 9), d(5, 17) / 0.8, 1e-4);            /* the hand's size, a share of the screen's height: wrist to middle knuckle, or the palm's width when the hand is tipped */
-  h.x = (p[0].x + p[9].x) / 2; h.y = (p[0].y + p[9].y) / 2;  /* its point: the middle of the palm, which hardly moves when the fingers close */
+  h.x = (p[5].x + p[9].x) / 2; h.y = (p[5].y + p[9].y) / 2;  /* its point: the first two knuckles. Nearer to where a pinch happens than the palm is, and they hardly move when the fingers close */
   let r = 0; for (const [tip, kn] of [[8, 5], [12, 9], [16, 13], [20, 17]]) r += D(tip, 0) / (D(kn, 0) || 1e-4); h.r = r / 4;   /* four fingers, tip to wrist against knuckle to wrist (in the reader's 3D when it gives it); the thumb is left out */
   h.pin = D(4, 8) / (w ? Math.max(d3(0, 9), d3(5, 17) / 0.8, 1e-5) : h.s);   /* thumb tip to first-finger tip, in hands: about 0.1 when they touch */
   h.open = clamp((h.r - 0.95) / 0.8, 0, 1);                  /* 0 a fist, 1 flat open; a relaxed half-curled hand is about 0.6 to 0.9 */
@@ -2718,7 +2732,8 @@ function csFollow(hs, now) {
     { const o = CS.sel || hs.length < 2 || !best ? null : hs.find(h => h !== best), O = CS.oth;   /* following the wrong one? Nothing is held, and the other hand, seen open, clearly closes: that one is yours. It is only followed from here: it must open and close again to take anything */
       if (!o) CS.oth = null; else { const Q = O && Math.hypot((o.x - O.x) * asp, o.y - O.y) < Math.max(0.16, o.s * 3.2) ? O : { seen: false, n: 0 }; Q.x = o.x; Q.y = o.y; CS.oth = Q;
         if (o.open > CSK.openAt && o.pin > CSK.pinOff) { Q.seen = true; Q.n = 0; } else if (Q.seen && CS.fist !== 'closed' && (o.open < CSK.closeAt || o.pin < CSK.pinAt)) { if (++Q.n >= 4) { CS.oth = null; CS.at = { x: o.x, y: o.y, s: o.s, t: now, k: o.k }; CS.f = null; CS.box = null; CS.fist = '?'; CS.swaps++; CS.log.push(['follow', o.k, 'it closed', Math.round(now)]); return o; } } else Q.n = 0; } }
-    if (best && bd <= reach) { CS.at = { x: best.x, y: best.y, s: best.s, t: now, k: best.k }; return best; }
+    if (best && (bd <= reach || (hs.length === 1 && !CS.sel))) {   /* CAM4: the only hand there is, and nothing held: it is yours however far it went between two looks */
+      CS.at = { x: best.x, y: best.y, s: best.s, t: now, k: best.k }; return best; }
     if (now - A.t < 800) return null;
     CS.at = null; CS.swaps++; }
   if (!hs.length) return null;
@@ -2732,16 +2747,15 @@ function csSmooth(F, h, dt) {
   F.x = csEuro(F.fx, h.x * asp, dt, CSK.fcP * k, CSK.betaP) / asp; F.y = csEuro(F.fy, h.y, dt, CSK.fcP * k, CSK.betaP); F.open = csEuro(F.fo, h.open, dt, CSK.fcO, 0); F.pin = csEuro(F.fp, h.pin, dt, CSK.fcO, 0);
   F.sz += (h.s - F.sz) * Math.min(1, dt); F.raw = h.open; F.c = h.c;                       /* the running size of the hand is how far away you are */
 }
-/* ----- 5. your own reach becomes the stage: the box is where your hand has been. It grows at once to wherever the hand goes, is never smaller or larger than an arm's doing, and forgets very slowly ----- */
+/* ----- 5. where the hand is, is where the glove is (CAM4). Jan 1 08:49: "I can't tell where my hand is on the screen because the glove kind of just stays in the middle."
+   The stage used to be stretched over a reach of six hands. With a phone in the other hand yours is so big in the picture that six of it is wider than the screen, so the glove never left the middle.
+   Now the window is never bigger than the screen: near, it IS the screen, and the glove sits exactly on your hand in the mirror. Standing back, where an arm covers only part of the picture, the window is that part, it starts
+   with the glove where your hand is, and it is pushed along when you reach past its edge. It never drifts by itself. ----- */
 function csFit(F, dt) {
-  const X = F.x * W, Y = F.y * H, sp = F.sz * H, K = CSK; let B = CS.box; if (!B) B = CS.box = { v: { l: X, r: X, t: Y, b: Y } };
-  if (!CS.sel) {                                                                           /* (held still while a thing is taken) */
-    const V = B.v, k = 1 - Math.exp(-dt / K.shrink);
-    for (const [lo, hi, p, mx] of [['l', 'r', X, 2 * K.hw[1] * sp], ['t', 'b', Y, 2 * K.hh[1] * sp]]) {
-      if (p < V[lo]) V[lo] = p; if (p > V[hi]) V[hi] = p;
-      if (V[hi] - V[lo] > mx) { if (p - V[lo] < V[hi] - p) V[hi] = V[lo] + mx; else V[lo] = V[hi] - mx; }
-      V[lo] += (p - V[lo]) * k; V[hi] -= (V[hi] - p) * k; } }
-  for (const [lo, hi, mn] of [['l', 'r', 2 * K.hw[0] * sp], ['t', 'b', 2 * K.hh[0] * sp]]) { const V = B.v, w = Math.max(V[hi] - V[lo], mn), c = (V[lo] + V[hi]) / 2; if (!CS.sel) { B[lo] = c - w / 2; B[hi] = c + w / 2; } }   /* where you have been, opened out to the least an arm does */
+  const X = F.x * W, Y = F.y * H, sp = F.sz * H, w = clamp(CSK.reach[0] * sp, 40, W), h = clamp(CSK.reach[1] * sp, 40, H); let B = CS.box;
+  if (B && CS.sel) return B;                                                               /* (held still while a thing is taken) */
+  const u = clamp(B ? (X - B.l) / (B.r - B.l) : X / W, 0, 1), v = clamp(B ? (Y - B.t) / (B.b - B.t) : Y / H, 0, 1); if (!B) B = CS.box = {};
+  B.l = clamp(X - u * w, 0, W - w); B.r = B.l + w; B.t = clamp(Y - v * h, 0, H - h); B.b = B.t + h;
   return B;
 }
 function csGeo() {                                 /* the stage: the sections fan round the conductor in two arcs, each a wedge: the strings in front, horns, woodwinds and the timpanist behind */
@@ -2760,7 +2774,8 @@ function csGeo() {                                 /* the stage: the sections fa
   const all = { id: 'all', r0: 0, r1: 0.31, p0: -PH, p1: PH, rm: 0.16, pm: 0, cx, cy: cy - RY * 0.16, P: wedge(0.02, 0.31, -PH, PH, 14) };   /* everyone: the middle, where the conductor stands */
   return (CS.geo = { npx, stamp, top, bot, x0, x1, w, h, cx, cy, RX, RY, PH, P, wedge, cells, all });
 }
-const csScr = (p, G) => ({ x: G.x0 - G.w * 0.03 + p.u * G.w * 1.06, y: G.top - G.h * 0.05 + p.v * G.h * 1.08 });   /* the hand's place in your reach -> the baton's point on the screen: the stage and a little over, so every corner can be reached */
+const csScrY = (v, G) => { const B = CS.box, k = B ? clamp(((B.b - B.t) / H - 0.5) / 0.3, 0, 1) : 1, far = G.top - G.h * 0.05 + v * G.h * 1.08; return far + (v * H - far) * k; };   /* near: the screen itself. Far: the stage and a little over, so every corner can be reached */
+const csScr = (p, G) => ({ x: p.u * W, y: csScrY(p.v, G) });
 function csCell(G, x, y, keep) {                   /* which thing a point is on: exactly the shape as it is drawn (the one it is already on keeps it a hair longer) */
   const dx = (x - G.cx) / G.RX, dy = (G.cy - y) / G.RY, ro = Math.hypot(dx, dy), ph = Math.atan2(dx, dy);
   const inq = (q, m) => ro >= q.r0 - m && ro <= q.r1 + m && ph >= q.p0 - m / q.rm && ph <= q.p1 + m / q.rm;
@@ -2771,7 +2786,7 @@ function csFeat(F, G, dt, t) {
   const B = CS.box, u = clamp((F.x * W - B.l) / (B.r - B.l), 0, 1), v = clamp((F.y * H - B.t) / (B.b - B.t), 0, 1), s = csScr({ u, v }, G);
   const sp = Math.hypot(F.fx.v || 0, F.fy.v || 0) / (F.sz || 1e-4); F.sp = F.sp == null ? sp : F.sp + (sp - F.sp) * 0.5; if (F.sp > CSK.stillSp) F.moveT = t;
   F.low = Math.max(F.y, (F.low == null ? F.y : F.low) - dt * 0.02); F.rise = (F.low - F.y) / (F.sz || 1e-4);   /* how far it has been raised from where it rests, in hands */
-  F.u = u; F.v = v; F.sx0 = F.dx == null ? s.x : F.dx; F.sy0 = F.dy == null ? s.y : F.dy; F.sx = s.x; F.sy = s.y;
+  F.u = u; F.v = v; F.sx = s.x; F.sy = s.y;
   const q = csCell(G, s.x, s.y, F.over); if (q !== F.over) { F.over = q; F.setT = t; }
   if (F.open > CSK.openAt && F.pin > CSK.pinOff) { F.clearOver = F.over; F.clearT = t; }                          /* what it was over while it was last clearly open: a closing hand takes that */
 }
@@ -2797,7 +2812,7 @@ function csState(F, t) {
 /* ----- 8. taking and moving: steps from where the thing was when taken, never to silence ----- */
 function csTake(q, F, t, how) {
   const live = SECS.filter(c => c.n > 0), all = q.id === 'all', base = all ? SECS.map(c => c.n) : q.c.n;
-  CS.sel = { q, id: q.id, how, t, y0: F.y * H, x0: F.x, xa: F.x * W, grip: F.grip, sz: F.sz * H, px: CSK.step * F.sz * H, d: 0, base, stepAt: t, stepD: 1,
+  CS.sel = { q, id: q.id, how, t, y0: F.y * H, x0: F.x, xa: F.x * W, grip: F.grip, sz: Math.min(F.sz, 0.11) * H, px: CSK.step * Math.min(F.sz, 0.11) * H, d: 0, base, stepAt: t, stepD: 1,
     lo: all ? (live.length ? 1 - Math.max(...live.map(c => c.n)) : 0) : base ? 1 - base : 0, hi: all ? (live.length ? LVMAX - Math.min(...live.map(c => c.n)) : 0) : LVMAX - base };
   CS.rest = 0; CS.log.push(['take', q.id, how, Math.round(t)]);
 }
@@ -2821,6 +2836,7 @@ function csLook(hs, t) {                           /* one look of the reader thr
   const gap = t - F.t, dt = clamp(gap, 5, 250) / 1000;
   if (gap > 150) { F.fx.x = F.fy.x = F.fo.x = F.fp.x = null; F.ag = 0; F.back = t; if (CS.sel) CS.sel.hold = t + CSK.hold; }   /* it was out of sight for a moment */
   F.n++; F.iv = clamp(gap, 10, 250); F.t = t;
+  { const asp = W / H, q = h.pts, m = F.shp || (F.shp = q.map(p => ({ x: (p.x - h.x) * asp / h.s, y: (p.y - h.y) / h.s }))), k = F.n < 2 ? 1 : 0.55; q.forEach((p, i) => { m[i].x += ((p.x - h.x) * asp / h.s - m[i].x) * k; m[i].y += ((p.y - h.y) / h.s - m[i].y) * k; }); }   /* your hand's own shape, in hands, about its point: the glove is drawn from it */
   csSmooth(F, h, dt); csFit(F, dt); csFeat(F, G, dt, t);
   if (F.n >= 2) { csState(F, t); if (CS.sel) csMove(F, t); }
 }
@@ -2829,7 +2845,7 @@ function csThink(now) {                            /* every drawn frame: made-up
   if (CS.rp) csReplay(now); else if (typeof window.__camFake === 'function') { const r = window.__camFake(now); if (r && r.t !== CS.fakeT) { CS.fakeT = r.t; csIntake(csRaw(r.hands), r.t); } }
   const F = CS.f;
   if (F && now - F.t > CSK.lostMs) { csLet(now, 'lost'); CS.f = null; CS.st = 'lost'; CS.fist = '?'; CS.rest = 0; }   /* gone: whatever was taken stays as it was left */
-  else if (F) { const k = clamp((now - F.t) / F.iv, 0, 1); F.dx = F.sx0 + (F.sx - F.sx0) * k; F.dy = F.sy0 + (F.sy - F.sy0) * k; if (F.n < 2) CS.st = 'lost';
+  else if (F) { const k = F.dx == null ? 1 : 1 - Math.exp(-Math.min(100, now - (F.drawT || now)) / clamp(F.iv * 0.6, 12, 45)); F.drawT = now; F.dx = F.dx == null ? F.sx : F.dx + (F.sx - F.dx) * k; F.dy = F.dy == null ? F.sy : F.dy + (F.sy - F.dy) * k;   /* CAM4: always on its way to where the hand is, by the time since it was last drawn. It used to glide from one look to the next, and began again at every look: on a phone that draws only as often as it looks, it never left the spot */ if (F.n < 2) CS.st = 'lost';
     if (now - F.t < 200) CS.trail.push({ x: F.dx, y: F.dy, t: now }); }
   while (CS.trail.length && now - CS.trail[0].t > 1000) CS.trail.shift();
   if (CS.rec && performance.now() - CS.rec.wall > CS.rec.ms + 400) csRecDone();
@@ -2893,7 +2909,7 @@ function csDraw(now) {
   while (orch && orch.beats.length && orch.beats[0].t <= at) { const b = orch.beats.shift(); oBeat = now; oBeatI = b.i; oBeatT = b.t; }
   tryConTick(at);
   ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
-  if (seeMe) { ctx.fillStyle = '#3B1D47'; ctx.globalAlpha = 0.8; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }   /* your picture stays a faint sketch behind the stage */
+  if (seeMe) { ctx.fillStyle = '#3B1D47'; ctx.globalAlpha = 0.6; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }   /* your picture stays a sketch behind the stage, clear enough to find yourself in (CAM4) */
   csQuad(G.wedge(0.33, 1.025, -G.PH - 0.035, G.PH + 0.035, 24), { close: 1, fill: '#4A2459', seed: 401, w: 2.8, j: 1.4 });   /* the floor they sit on: one fan, drawn once over */
   for (const q of G.cells) { const c = q.c, fam = FAMILY[c.id], taken = CS.sel && CS.sel.id === q.id, hov = !CS.sel && F && F.over === q && live, lvl = c.n / LVMAX, k = rm ? 0 : clamp(1 - (at - (c.q[c.q.length - 1] || -9)) / 0.3, 0, 1) * (c.n ? 1 : 0), sz = Math.min(q.rw, q.rh);
     csQuad(q.P, { close: 1, fill: '#683874', seed: 411 + q.pm * 9 + q.r0 * 7, w: taken ? 3.6 : 2.8, j: 1.5 });
@@ -2923,22 +2939,23 @@ function csDraw(now) {
   /* the mouse stands where the conductor stands, in the middle of the fan, beating as he does */
   { const R = ratGeo(), hole = G.RY * 0.33, k = Math.min(1, (hole - 10) / (R.h * 1.05), up ? 0.8 : 1), fx = G.cx - (up ? 34 : 44) * k, fy = G.cy - 4; ctx.save(); ctx.translate(fx, fy); ctx.scale(k, k); ctx.translate(-R.x, -R.y); artBeat(now, at, '#1A0820'); ctx.restore(); }
   /* under the stage: one short line, only when it is needed (the camera has just come on; or they are stopped, and the button starts them) */
-  { const ly = H - (up ? 70 : H < 500 ? 38 : 56) + (H < 500 ? 0 : 6), px = W < 500 ? 19 : H < 500 ? 20 : 24, age = now - CS.onT, a = age < 7000 ? clamp((7000 - age) / 600, 0, 1) : 0;
+  { const ly = H - (up ? 70 : H < 500 ? 38 : 56) + (H < 500 ? 0 : 6), px = W < 500 ? 19 : H < 500 ? 20 : 24, age = now - CS.onT, a = age < 4500 ? clamp((4500 - age) / 500, 0, 1) : 0, say = !live && !tryCon && reader ? 'press play to begin' : readerState === 'failed' ? 'the camera part did not load. touch still works.' : !reader && !window.__camFake ? 'getting ready to see your hand…' : !F ? 'hold up one open hand' : '';
     if (a > 0) { if (W < 620) { csText('the camera only watches your hand.', W / 2, ly - px * 0.5, px, '#F7E9D7', a); csText('no picture is kept or sent.', W / 2, ly + px * 0.5, px, '#F7E9D7', a); } else csText('the camera only watches your hand. no picture is kept or sent.', W / 2, ly, px, '#F7E9D7', a); }
-    else if (!live && !tryCon) csText('press play to begin', W / 2, ly, px, '#C7B3F5', 0.95); }
+    else if (say) csText(say, W / 2, ly, px, '#F7E9D7', 0.95); }
   /* the trail of light behind your hand: only light, nothing is read from it */
   const T = CS.trail; if (!rm && T.length > 2 && !CS.sel) for (const [col, wd, al] of [['#F49AC2', 15, 0.5], ['#F7E9D7', 5, 1]]) for (let i = 1; i < T.length; i++) { const f = 1 - (now - T[i].t) / 1000; if (f <= 0 || T[i].t - T[i - 1].t > 120) continue; ctx.strokeStyle = col; ctx.globalAlpha = al * f; ctx.lineWidth = wd * (0.3 + 0.7 * f); ctx.beginPath(); ctx.moveTo(T[i - 1].x, T[i - 1].y); ctx.lineTo(T[i].x, T[i].y); ctx.stroke(); }
   ctx.globalAlpha = 1;
-  /* your hand's point, as the camera sees it. Open: a cream palm with five fingers, as long as the hand is open. Closed: one pink fist. Out of sight for a moment: faint. Lost: not there */
-  if (F && F.dx != null) { const r = clamp(Math.min(W, H) * 0.021, 10, 16), shut = CS.fist === 'closed', o = shut ? 0 : clamp((F.open - CSK.closeAt) / (1 - CSK.closeAt), 0, 1), pop = rm ? 1 : 1 + 0.45 * Math.exp(-(now - (CS.fistT || 0)) / 130);
-    const S = CS.sel, HD = CS.hand || (CS.hand = { ox: 0, oy: 0, s: null, t: now }), hk = rm ? 1 : 1 - Math.exp(-(now - HD.t) / 70); HD.t = now;
-    if (S) { if (HD.s !== S) { HD.s = S; HD.ax = F.dx + HD.ox; HD.ay = F.dy + HD.oy; HD.fx = F.dx; HD.fy = F.dy; } const m = Math.min(S.q.rw || 60, S.q.rh || 60) * 0.22; HD.ox = HD.ax + clamp((F.dx - HD.fx) * 0.3, -m, m) - F.dx; HD.oy = HD.ay + clamp((F.dy - HD.fy) * 0.3, -m, m) - F.dy; }   /* holding: the drawn hand stays on the thing it holds and only leans the way yours goes; letting go, it glides back to where yours is */
-    else { HD.s = null; HD.ox -= HD.ox * hk; HD.oy -= HD.oy * hk; }
-    ctx.save(); ctx.translate(F.dx + HD.ox, F.dy + HD.oy); ctx.globalAlpha = now - F.t > 200 ? 0.35 : 1; ctx.lineCap = 'round';
-    if (!shut) for (const [col, wd] of [['#1A0820', r * 0.62 + 4.4], ['#F7E9D7', r * 0.62]]) { ctx.strokeStyle = col; ctx.lineWidth = wd; for (let i = 0; i < 5; i++) { const a = (-64 + 32 * i + (i ? 0 : -16)) * Math.PI / 180, L = r * (0.95 + (i ? 1.25 : 0.8) * o); ctx.beginPath(); ctx.moveTo(Math.sin(a) * r * 0.5, -Math.cos(a) * r * 0.5); ctx.lineTo(Math.sin(a) * L, -Math.cos(a) * L); ctx.stroke(); } }
-    const R = shut ? r * 1.15 * pop : r; ctx.fillStyle = shut ? '#F49AC2' : '#F7E9D7'; ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(0, 0, R, R * 0.93, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha *= 0.4; ctx.beginPath(); ctx.ellipse(1.8, 1.4, R, R * 0.93, 0, 0, 7); ctx.stroke();
-    if (shut) { ctx.globalAlpha = 1; ctx.lineWidth = 2; for (const k of [-0.45, 0, 0.45]) { ctx.beginPath(); ctx.moveTo(k * R, -R * 0.5); ctx.lineTo(k * R, -R * 0.05); ctx.stroke(); } }   /* (a fist's knuckle lines) */
-    ctx.restore(); }
+  /* your hand, as a glove in its own shape, where your hand is (CAM4). Cream while it is open, pink while it holds; holding, a band runs from it to the section it has */
+  if (F && F.dx != null && F.shp) { const shut = CS.fist === 'closed', S = CS.sel, pop = rm ? 1 : 1 + 0.16 * Math.exp(-(now - (CS.fistT || 0)) / 130), z = clamp(F.sz * H, 40, up ? 50 : H < 500 ? 46 : 74) * pop, P = F.shp, w = z * 0.27, gone = now - F.t > 250, col = gone ? '#A98BBA' : shut ? '#F49AC2' : '#F7E9D7', faint = 1;
+    const x0 = clamp(F.dx, 14, W - 14), y0 = clamp(F.dy, 14, H - 14), at2 = i => [x0 + P[i].x * z, y0 + P[i].y * z];
+    if (S) { const tx = S.q.cx, ty = S.q.cy, bx = (x0 + tx) / 2 + (y0 - ty) * 0.08, by = (y0 + ty) / 2 + (tx - x0) * 0.08; for (const [c, wd, al] of [['#1A0820', 9, 1], ['#F49AC2', 5, 1]]) { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.globalAlpha = al * faint; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(bx, by, tx, ty); ctx.stroke(); } ctx.fillStyle = '#F49AC2'; ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(tx, ty, 7, 6.6, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+    const draw = () => { const line = a => { ctx.beginPath(); a.forEach((i, n) => { const [x, y] = at2(i); n ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); };
+      const wr = P[0], cu = Math.hypot(wr.x - P[9].x, wr.y - P[9].y) || 1, ux = (wr.x - P[9].x) / cu, uy = (wr.y - P[9].y) / cu, [wx, wy] = at2(0);
+      for (const [c, ex] of [['#1A0820', 5.2], [col, 0]]) { ctx.strokeStyle = ctx.fillStyle = c; ctx.lineWidth = w + ex;
+        line([0, 1, 5, 9, 13, 17]); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.lineWidth = z * 0.5 + ex; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + ux * z * 0.3, wy + uy * z * 0.3); ctx.stroke(); ctx.lineWidth = w + ex;
+        for (const g of [[17, 18, 19, 20], [13, 14, 15, 16], [9, 10, 11, 12], [5, 6, 7, 8], [1, 2, 3, 4]]) { line(g); ctx.stroke(); } }
+      ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 1.7; ctx.globalAlpha *= 0.55; for (const k of [[5, 6], [9, 10], [13, 14]]) { const [ax, ay] = at2(k[0]), [bx, by] = at2(0); ctx.beginPath(); ctx.moveTo(ax + (bx - ax) * 0.18, ay + (by - ay) * 0.18); ctx.lineTo(ax + (bx - ax) * 0.48, ay + (by - ay) * 0.48); ctx.stroke(); } };   /* the three stitched lines on the back of a glove */
+    ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.globalAlpha = faint; draw(); ctx.restore(); }
   ctx.restore(); CS.ms += (performance.now() - t0 - CS.ms) * 0.05;
   return '';
 }
@@ -2947,7 +2964,7 @@ window.airCam = {                                   /* for the tests: made-up ha
   on: v => { if (v) { camOn = true; world(); } else { window.__camFake = null; camOff(); world(); } },
   st: () => { const F = CS.f, S = CS.sel, B = CS.box; return { on: CS.on, way: CS.mode, state: CS.st, fist: CS.fist, open: F ? +F.open.toFixed(2) : null, pin: F ? +F.pin.toFixed(2) : null, grip: F ? F.grip : null, lit: SECS.map(c => artLit(c)).join(''), raw: F ? +F.raw.toFixed(2) : null, over: F && F.over ? F.over.id : null, sel: S ? S.id : null, how: S ? S.how : null, d: S ? S.d : null, rest: +CS.rest.toFixed(2), x: F && F.dx != null ? Math.round(F.dx) : null, y: F && F.dy != null ? Math.round(F.dy) : null, u: F ? +F.u.toFixed(3) : null, v: F ? +F.v.toFixed(3) : null, sp: F && F.sp != null ? +F.sp.toFixed(2) : null, rise: F && F.rise != null ? +F.rise.toFixed(2) : null, sz: F ? +F.sz.toFixed(4) : null, c: CS.in.c, fps: +CS.in.fps.toFixed(1), wide: F ? F.wide : null, looks: CS.in.n, dropped: CS.in.dropped, k: CS.at ? CS.at.k : null, swaps: CS.swaps, box: B ? [B.l, B.r, B.t, B.b].map(Math.round) : null, lv: SECS.map(c => c.n).join(''), live: oLive, paused: oPaused, aim: oTempoAim, tempo: oTempo, art: tryArt, ms: +CS.ms.toFixed(2), pans: SECS.map(c => c.pan ? +c.pan.pan.value.toFixed(2) : 0), see: CS.see, rec: !!CS.rec, log: CS.log.slice(-16) }; },
   way: m => { csLet(performance.now(), 'way'); CS.mode = m; }, see: v => { if (CS.see !== !!v) csUi().btn.click(); }, settings: () => CSK,
-  aim: (id, du = 0, dv = 0) => { const G = csGeo(), B = CS.box, q = id === 'all' ? G.all : G.cells.find(q => q.id === id); if (!q) return null; const u = (q.cx - (G.x0 - G.w * 0.03)) / (G.w * 1.06) + du, v = (q.cy - (G.top - G.h * 0.05)) / (G.h * 1.08) + dv; return B ? { x: (B.l + u * (B.r - B.l)) / W, y: (B.t + v * (B.b - B.t)) / H, u, v } : { x: 0.5 + (u - 0.5) * 0.5, y: 0.5 + (v - 0.62) * 0.5, u, v }; },
+  aim: (id, du = 0, dv = 0) => { const G = csGeo(), B = CS.box, q = id === 'all' ? G.all : G.cells.find(q => q.id === id); if (!q) return null; const u = q.cx / W + du, y0 = csScrY(0, G), v = (q.cy - y0) / (csScrY(1, G) - y0) + dv; return B ? { x: (B.l + u * (B.r - B.l)) / W, y: (B.t + v * (B.b - B.t)) / H, u, v } : { x: 0.5 + (u - 0.5) * 0.5, y: 0.5 + (v - 0.62) * 0.5, u, v }; },
   at: () => CS.at && { x: CS.at.x, y: CS.at.y, k: CS.at.k },
   hit: (x, y) => { const q = csCell(csGeo(), x, y, null); return q ? q.id : null; }, geo: () => { const G = csGeo(); return { top: G.top, bot: G.bot, cx: G.cx, cy: G.cy, RX: G.RX, RY: G.RY, PH: G.PH, cells: G.cells.concat([G.all]).map(q => ({ id: q.id, cx: Math.round(q.cx), cy: Math.round(q.cy), r0: q.r0, r1: q.r1, p0: q.p0, p1: q.p1 })) }; },
   hands: hs => onHands(csRaw(hs), performance.now()),   /* made-up hands through the page's own door, as the reader's would come */
