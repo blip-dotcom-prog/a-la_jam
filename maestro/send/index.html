@@ -202,7 +202,8 @@ const cs = Math.cos(LAB.rot), sn = Math.sin(LAB.rot);
 const toLab = ([x, y]) => { const dx = x - LAB.cx, dy = y - LAB.cy; return [labEl.width / 2 + dx * cs + dy * sn, labEl.height / 2 - dx * sn + dy * cs]; };
 const toCard = ([x, y]) => { const dx = x - labEl.width / 2, dy = y - labEl.height / 2; return [LAB.cx + dx * cs - dy * sn, LAB.cy + dx * sn + dy * cs]; };
 const toUV = ([x, y]) => [(x - box.x) / box.w, (y - box.y) / box.h], fromUV = ([u, v]) => [box.x + u * box.w, box.y + v * box.h];
-const lastPoint = () => { const s = live || strokes[strokes.length - 1]; return s ? toCard(fromUV(s.p[s.p.length - 1])) : null; };
+// Henry, Dec 31 17:24 (his arm lay across the name when the last stroke ended at the left): "the conductor wand should be to the right". While you write he follows your finger; when you lift, the tip rests on the ink furthest to the right, so his arm is short and the name is clear.
+const lastPoint = () => { if (live) return toCard(fromUV(live.p[live.p.length - 1])); let b = null; for (const s of strokes) for (const q of s.p) if (!b || q[0] > b[0]) b = q; return b ? toCard(fromUV(b)) : null; };
 
 // ---------- the mouse ----------
 // Waiting: the skewer's point just out of the dipping jar, a bead of jam on it, his eyes on the label.
