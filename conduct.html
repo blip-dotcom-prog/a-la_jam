@@ -1058,7 +1058,7 @@ function orchRun() {
 function orchStart() {
   if (!started || !ac) return; tryCon = null; hangOff(); for (const c of SECS) c.ruled = c.mineArt = 0;   /* ART5: a new start (another piece): nobody is landing, nothing is yours yet */ if (MINGUS) { mgStart(); return; } oPaused = false; oCut = false; showPlay(); hintAt = performance.now(); orchInit(); loadSamples(); /* (Henry, Dec 30: "some weird room noise": the hush of the hall is off) */ clearInterval(oTimer);
   const st0 = PIECES[piece].start;                                                              // a piece can say who begins; the rest wait for you
-  for (const c of SECS) { c.n = (st0 || START0)[c.id] || 0; c.onAt = 0; c.bus.gain.value = LEVELG[c.n]; if (c.tone) c.tone.frequency.value = TONE[c.n]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
+  for (const c of SECS) { c.n = (st0 || START0)[c.id] || (MINGUS ? 0 : 1) /* Dec 31 18:30: "people aren't going to know that they should be clicking on the instruments that aren't playing when they start… we want to at least have everything on at least one bar": in the orchestra nobody starts silent */; c.onAt = 0; c.bus.gain.value = LEVELG[c.n]; if (c.tone) c.tone.frequency.value = TONE[c.n]; c.q.length = 0; }   // everyone starts plain and soft: the neutral
   const t = ac.currentTime; orch.bus.gain.cancelScheduledValues(t); orch.bus.gain.setTargetAtTime(0.8, t, 0.03);
   oN = 0; oT = t + 0.15; oLive = true; mKey = null; mSel = null; mAim = null; mOK = false; mPointT = 0; oTimer = setInterval(orchRun, 40); orchRun();
 }
@@ -1525,8 +1525,9 @@ function tryGeo() {                            /* where everything on the podium
     /* Dec 31 16:37: "we can make the baton section bigger to match the hand. Let's do that to balance the app." The baton's pad is nearly the glove's size; slow and fast stand at its top corners, outside it, so the width goes to the pad */
     const rn = Math.round(clamp((ih - 30) / 2, 32, 56)), rw = 2 * rn + 8, r = Math.floor(Math.min(64, (ih - 6) / 2, (iw - cw - 12 - 12 - rw) / 2)), tot = cw + 12 + 2 * r + 12 + rw, x0 = (W - tot) / 2 - 8, yt = top + 13;
     T.X0 = Math.min(x0 - 13, 14); T.X1 = W - T.X0; T.Y0 = top; T.Y1 = top + hd; T.rb = rb; T.wpx = 14; T.hit = (b, p) => Math.hypot(p.x - b.x, p.y - b.y) <= rb + 6 || (Math.abs(p.x - b.wx) < 22 && Math.abs(p.y - b.wy) < 9);
-    T.glv = { x: x0 + cw + 12 + r, y: yt + ih / 2, r }; T.bat = { x: x0 + cw + 12 + 2 * r + 12 + rw / 2, y: yt + ih / 2 - 9, r: rn, gw: [-4, rn + 10], gc: T.wc, wp: 13, corner: 1 };
-    T.btn.push({ k: 2, x: x0 + cw / 2, y: yt + ih / 2 - 6, wx: x0 + cw / 2, wy: yt + ih / 2 - 6 + rb + 8 });
+    T.glv = { x: x0 + 8 + cw + 12 + r, y: yt + ih / 2, r }; T.bat = { x: x0 + 8 + cw + 12 + 2 * r + 12 + rw / 2, y: yt + ih / 2 - 9, r: rn, gw: [-4, rn + 10], gc: T.wc, wp: 13, corner: 1 };
+    { const sx = Math.min(x0 + cw / 2, Math.min(x0 - 13, 14) + 20 + rb);   /* Dec 31 18:30: "the swell icon… we can push that a little further over to the edge": it sits at the podium's left edge, and the two pads moved a little right, away from it */
+      T.btn.push({ k: 2, x: sx, y: yt + ih / 2 - 6, wx: sx, wy: yt + ih / 2 - 6 + rb + 8 }); }
     T.play = 'right:14px;top:' + Math.round(T.Y1 + 24) + 'px;bottom:auto;';   /* the desk is as wide as the play button's old place: it goes under the desk's right end, level with the mouse */
     T.beat = { x: 58, y: T.Y1 + 54, r: 22 };   /* Plum has no mouse: its beat sits where the mouse's would */
     T.inPod = p => p.x > T.X0 && p.x < T.X1 && p.y > T.Y0 && p.y < T.Y1; T.hint = { x: W / 2, y: H - 30, px: 20 };
@@ -1812,7 +1813,7 @@ function orchDraw(now, coarse) {
     if (tryOn()) {   /* Dec 31 17:07: "Let's just show the notes right away when people start, and let's make it really simple… use the baton and the hand." Two short lines, there from the moment the page opens, on every visit; they go once you have used the hand or the baton and touched a section, or after a minute of playing */
       if (!noteGone && (((didNow.glove || didNow.baton) && (didNow.solo || didNow.tap || didNow.drag)) || (oLive && hintAt && now - hintAt > 60000))) noteGone = now;
       const a = 0.85 * (noteGone ? 1 - clamp((now - noteGone) / 800, 0, 1) : 1), h = tryGeo().hint;
-      if (a > 0.01 && !h.top) { label('use the baton and the hand', h.x, h.y - 12, 20, '#C7B3F5', a); label(MINGUS ? 'hold or drag a player' : 'tap or hold a section', h.x, h.y + 11, 20, '#C7B3F5', a); }
+      if (a > 0.01 && !h.top) { label('use the baton and the hand', h.x, h.y - 12, 20, '#C7B3F5', a); label(MINGUS ? 'drag a player for volume, hold to feature' : 'drag a section for volume, tap for style', h.x, h.y + 11, 19, '#C7B3F5', a);   /* 18:30: "that note to tell people to click on the sections to change their volume and change their style" */ }
     } else
     if (mv) label(mv[1], W / 2, W < H ? H - 30 : H - 38, W < H ? 20 : 17, '#C7B3F5', 0.85 * clamp((now - hintAt) / 600, 0, 1));   /* on its side: under the tempo, between slow and fast */
   }
