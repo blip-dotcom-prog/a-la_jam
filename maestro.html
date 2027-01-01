@@ -38,7 +38,7 @@ body.plum #stage{background-image:radial-gradient(120% 90% at 50% 0%,rgba(238,11
 html.col{height:100%;background:#4B2759 radial-gradient(120% 90% at 50% 0%,rgba(238,111,168,.2),transparent 55%,rgba(10,0,20,.24) 100%)}
 html.col body{position:relative;width:var(--colw,min(520px,60vh));margin:0 auto;background:none}
 html.col body.plum #stage{background-image:none}
-body.turn > *:not(#stage){visibility:hidden!important}
+body.turn > *:not(#stage):not(#home){visibility:hidden!important}   /* the lid stays on the turn card: the way back to the jams is never taken away */
 </style>
 <div id="stage">
   <video id="cam" playsinline muted></video>
@@ -2097,7 +2097,8 @@ const LIVE = true;                        // true on the à la jam site: the har
 if (LIVE) { document.getElementById('home').hidden = false; document.body.classList.add('live'); }
 /* Dec 31 18:19: "when you click on the jar lid, it crashes back to the play button and starts over at Jubilee". The lid was a plain link to the app's front door, so the app began again.
    If you came here from the app (its pantry), the lid now goes back a page, so the phone can hand the app back as you left it; come from a text, it is the link it was. */
-document.getElementById('home').addEventListener('click', e => { try { const r = document.referrer ? new URL(document.referrer) : null;
+document.getElementById('home').addEventListener('click', e => { try { if (window.parent !== window) { e.preventDefault(); window.parent.postMessage({ alajam: 'close' }, location.origin); return; }   /* opened over the app (v234): the app takes this page off and is as it was left */
+  const r = document.referrer ? new URL(document.referrer) : null;
   if (r && r.origin === location.origin && !/(maestro|conduct|plum|mingus|theraharp)\.html|\/send\//.test(r.pathname) && history.length > 1) { e.preventDefault(); history.back(); } } catch (err) { } });   // the way back to the jams: the jar's lid
 let opening = null;
 let camOn = false, started = false, lastVT = -1, trackMs = 0, fps = 0, fCount = 0, fT0 = 0;
