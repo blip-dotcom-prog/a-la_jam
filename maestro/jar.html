@@ -18,6 +18,15 @@
 <div id="app" class="m"></div>
 <script type="module">
 import { mountJarSheet, setWashSource } from './jarsheet.mjs';
+// (Henry, Dec 31 21:15: "when people send over a jam, like, for classical, it sends this, like, onion soup can, and then it sends their video, but it doesn't have the right one to go to do the jam")
+// The sheet is the app's, and the link it makes is the app's: a piano jam's, which opened the app on Onion Soup. A jam sent from here now carries the link to the page it was made on
+// (Maestro, Theraharp or Plum), so the friend lands where the sender was. The sheet itself is untouched: the link is swapped as it leaves (the share sheet and the copy).
+const ROOM = (() => { try { const h = parent.location.hash || ''; return /plum|mingus/.test(h) ? 'plum.html' : /harp/.test(h) ? 'theraharp.html' : 'maestro.html'; } catch (e) { return 'maestro.html'; } })();
+const HERE = new URL('../' + ROOM, location.href).href;
+const fixLink = s => typeof s === 'string' ? s.replace(/https?:\/\/[^\s]*workers\.dev\/c\?[^\s]*/g, HERE).replace(/https?:\/\/[^\s]*\/(?:mobile|jam)\.html[^\s]*/g, HERE) : s;
+try { if (navigator.share) { const sh = navigator.share.bind(navigator); Object.defineProperty(navigator, 'share', { configurable: true, value: d => sh(d ? { ...d, ...(d.text != null ? { text: fixLink(d.text) } : {}), ...(d.url != null ? { url: fixLink(d.url) } : {}) } : d) }); } } catch (e) { }
+try { if (navigator.clipboard && navigator.clipboard.writeText) { const wt = navigator.clipboard.writeText.bind(navigator.clipboard); Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: t => wt(fixLink(t)) }); } } catch (e) { }
+window.__fixLink = fixLink;
 const app = document.getElementById('app'), fit = () => app.classList.toggle('portrait', innerHeight > innerWidth); fit(); addEventListener('resize', fit);
 const ac = new (window.AudioContext || window.webkitAudioContext)();
 setWashSource(() => ['#F49AC2', '#9C7BE6', '#7A2E86', '#DB5E98', '#C7B3F5']);
