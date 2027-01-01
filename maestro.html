@@ -2696,7 +2696,7 @@ const CS_BACK = ['horns', 'woodwinds', 'timpani'], CS_FRONT = ['violins', 'viola
 function csSync() {                               /* called every frame the orchestra is drawn: comes into the camera stage, or leaves it and puts everything back */
   const want = csOn();
   if (want && !CS.on) { CS.on = true; CS.onT = performance.now(); if (!CS.mir) { CS.mir = true; mirror.conduct = true; }   /* the faint picture of yourself is on to begin with, so you can place yourself; its own button still turns it off */ csWire(true); world(); fit(); const m = $('meter'); CS.mcss = m.style.cssText; m.style.cssText += ';left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:' + (50 + SAT()) + 'px;font-size:13px;padding:1px 9px 2px;opacity:.75'; csUi().btn.hidden = false; }
-  else if (!want && CS.on) { CS.on = false; csWire(false); CS.sel = null; CS.f = null; CS.at = null; CS.box = null; CS.st = 'lost'; CS.fist = '?'; CS.trail.length = 0; CS.rec = null; CS.rp = null; world(); fit(); $('meter').style.cssText = CS.mcss || ''; const u = csUi(); u.btn.hidden = true; u.box.hidden = true; CS.see = false; u.btn.setAttribute('aria-pressed', false); }
+  else if (!want && CS.on) { CS.on = false; for (const c of SECS) { if (c.shv) { c.shg.gain.setTargetAtTime(0, ac.currentTime, 0.1); shmEnd(c, 0.1); } c.sh = 0; c.shOn = false; } CS.shq = null; csWire(false); CS.sel = null; CS.f = null; CS.at = null; CS.box = null; CS.st = 'lost'; CS.fist = '?'; CS.trail.length = 0; CS.rec = null; CS.rp = null; world(); fit(); $('meter').style.cssText = CS.mcss || ''; const u = csUi(); u.btn.hidden = true; u.box.hidden = true; CS.see = false; u.btn.setAttribute('aria-pressed', false); }
   return want;
 }
 function csWire(on) {                             /* the sound's stage: each section where it sits, the back row a little further into the hall. Off: exactly as it was */
@@ -2847,9 +2847,44 @@ function csThink(now) {                            /* every drawn frame: made-up
   if (F && now - F.t > CSK.lostMs) { csLet(now, 'lost'); CS.f = null; CS.st = 'lost'; CS.fist = '?'; CS.rest = 0; }   /* gone: whatever was taken stays as it was left */
   else if (F) { const k = F.dx == null ? 1 : 1 - Math.exp(-Math.min(100, now - (F.drawT || now)) / clamp(F.iv * 0.6, 12, 45)); F.drawT = now; F.dx = F.dx == null ? F.sx : F.dx + (F.sx - F.dx) * k; F.dy = F.dy == null ? F.sy : F.dy + (F.sy - F.dy) * k;   /* CAM4: always on its way to where the hand is, by the time since it was last drawn. It used to glide from one look to the next, and began again at every look: on a phone that draws only as often as it looks, it never left the spot */ if (F.n < 2) CS.st = 'lost';
     if (now - F.t < 200) CS.trail.push({ x: F.dx, y: F.dy, t: now }); }
+  shmTick(now);
   while (CS.trail.length && now - CS.trail[0].t > 1000) CS.trail.shift();
   if (CS.rec && performance.now() - CS.rec.wall > CS.rec.ms + 400) csRecDone();
   if (CS.see && now - CS.uiT > 180) { CS.uiT = now; csUiShow(); }
+}
+/* ----- the shimmer (Henry, Jan 1 10:17: "we also had the idea to have sections shimmer and play the shimmer as you are over them") -----
+   An open hand over a section makes it shimmer, to see and to hear, before anything is taken: the strings' own recorded tremolo, the horns and woodwinds rocking between two notes, a soft roll on the kettle drums.
+   Always notes of the chord they are playing. Moving your hand there stirs it up; resting, it settles to a murmur; leaving, it rings off, so a sweep across the stage runs from one to the next.
+   It is laid over the music: no level, no way of playing and no tempo is touched. Taking the section lets it fade. A silent section shimmers too, so you hear who is there before you bring them in. */
+const SHM = { at: { violins: [79, 84], violas: [64, 69], cellos: [52, 57], basses: [40], horns: [55, 60], woodwinds: [74, 79], timpani: [44] }, g: { violins: 0.5, violas: 0.48, cellos: 0.66, basses: 0.56, horns: 0.42, woodwinds: 0.38, timpani: 0.5 }, lo: 0.36, all: 0.5, on: true };
+function shmBar() { const n = oN - Math.max(0, Math.ceil((oT - ac.currentTime - 0.02) / O_STEP)); return ((Math.floor(n / 16) % BARS) + BARS) % BARS; }   /* the bar being heard, not the one being written */
+function shmStart(c) {
+  const t = ac.currentTime, ob = c.id === 'woodwinds', hn = c.id === 'horns', set = SMP[STR.includes(c.id) ? SKEY[c.id] + '_tre' : hn ? 'hn_sof' : ob ? 'ob_sus' : 'tp_roll'], ch = OCH[shmBar()], key = ch.join(); if (c.shv && c.shv.key === key) return;
+  if (!c.shg) { c.shg = ac.createGain(); c.shg.gain.value = 0; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000; lp.Q.value = 0.4; c.shg.connect(lp); lp.connect(c.pan || orch.bus); lp.connect(c.send); }
+  shmEnd(c, 0.12); const g = ac.createGain(), src = []; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t, 0.06); g.connect(c.shg);
+  const pcs = c.id === 'basses' || c.id === 'timpani' ? [ch[0]] : c.id === 'cellos' ? [ch[0], ch[2]] : [ch[1], ch[2]], at = SHM.at[c.id], ms = pcs.map((pc, i) => near(pc, at[i])); if (ms.length > 1 && ms[0] === ms[1]) ms[1] += 12;
+  ms.forEach((m, i) => { const e = nearest(set, m), b = ac.createBufferSource(), v = ac.createGain(); b.buffer = e.buf; b.playbackRate.value = Math.pow(2, (m - e.m) / 12); if (e.ls) { b.loop = true; b.loopStart = e.ls; b.loopEnd = e.le; } v.gain.value = ms.length > 1 ? 0.7 : 1; b.connect(v); v.connect(g);
+    if (ob || hn) { const o = ac.createOscillator(), d = ac.createGain(); o.frequency.value = ob ? 6.5 : 5.2; v.gain.value = 0.42; d.gain.value = i ? -0.34 : 0.34; o.connect(d); d.connect(v.gain); o.start(t); src.push(o); }   /* two notes rocking, one up as the other goes down */
+    b.start(t, Math.min(0.12, e.buf.duration / 8)); VOICES.add(b); b.onended = () => VOICES.delete(b); src.push(b); });
+  c.shv = { key, g, src };
+}
+function shmEnd(c, ring) { const v = c.shv; if (!v) return; c.shv = null; const t = ac.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, ring); v.src.forEach(x => { try { x.stop(t + ring * 7); } catch (e) {} }); }
+function shmTick(now) {
+  const F = CS.f, dt = clamp(now - (CS.shT || now), 0, 100) / 1000, q = SHM.on && CS.on && oLive && !CS.sel && CS.fist !== 'closed' && F && F.n > 2 && now - F.t < 260 ? F.over : null; CS.shT = now;
+  if (q !== CS.shq) { CS.shq = q; CS.shE = 1; } else if (q) CS.shE = Math.max((CS.shE || 0) * Math.exp(-dt / 1.1), clamp(((F.sp || 0) - 0.8) / 5, 0, 1));   /* how stirred up: full on arriving, and whenever the hand moves about in there */
+  const e = SHM.lo + (1 - SHM.lo) * (CS.shE || 0);
+  for (const c of SECS) { const want = q && (q.id === 'all' || q.id === c.id) ? e * (q.id === 'all' ? SHM.all : 1) : 0, was = c.sh || 0; c.sh = Math.abs(want - was) < 0.01 ? want : was + (want - was) * (1 - Math.exp(-dt / (want > was ? 0.09 : 0.38)));
+    if (!orch || !SMP || MINGUS) continue;
+    if (want && (q.id !== 'all' || STR.includes(c.id))) { shmStart(c); c.shOn = true; c.shg.gain.setTargetAtTime(SHM.g[c.id] * want, ac.currentTime, 0.07); }
+    else if (c.shOn) { c.shOn = false; c.shg.gain.setTargetAtTime(0, ac.currentTime, 0.32); c.shOff = now; }
+    else if (c.shv && now - c.shOff > 1600) shmEnd(c, 0.05); }
+}
+function shmDraw(q, a, now, rm) {                   /* to see: the section catches the light, and trembling lines run through it from the conductor outward, like a struck string. Our pencil, redrawn twelve times a second */
+  const G = csGeo(), f = rm ? 0 : Math.floor(now / 83), n = 5, m = 22; ctx.save(); csQuad(q.P, { nostroke: 1, j: 1.5 }); ctx.clip(); ctx.globalAlpha = 0.26 * a; ctx.fillStyle = '#FFE9F3'; ctx.fillRect(G.x0, G.top, G.w, G.h); ctx.lineCap = ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) { const p = (i / n + (rm ? 0.1 : f * 0.045)) % 1, k = a * Math.sin(Math.PI * Math.min(1, p * 1.04)); if (k < 0.05) continue; ctx.beginPath();
+    for (let j = 0; j <= m; j++) { const ph = q.p0 + (q.p1 - q.p0) * j / m, ro = q.r0 + (q.r1 - q.r0) * p + (j % 2 ? 1 : -1) * 0.011 * (0.35 + a) * (0.6 + 0.4 * wob(i * 7 + f % 5, j)), [x, y] = G.P(ro, ph); j ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = i % 2 ? '#FFF6E6' : '#FFC4DD'; ctx.globalAlpha = Math.min(1, 1.1 * k); ctx.lineWidth = (W < 620 ? 1.9 : 2.8); ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha = 1;
 }
 /* ----- made-up hands, recordings and the panel ----- */
 function csRaw(hands) {                            /* screen shares (mirrored) -> what the reader would have given */
@@ -2918,8 +2953,8 @@ function csDraw(now) {
       csQuad(F, { close: 1, seed: 411 + q.pm * 9 + q.r0 * 7, nostroke: 1, j: 1.5 }); ctx.clip(); scribble(q.cx, q.cy, Math.max(q.tw, q.rd) * 0.8, fam[1], 0.3, 9, 421 + q.pm * 11); ctx.restore();
       if (lvl < 1) { const E = []; for (let i = 0; i <= 9; i++) E.push(...G.P(r1, q.p0 + (q.p1 - q.p0) * i / 9)); ctx.globalAlpha = 0.7; csQuad(E, { w: 2, once: 1, seed: 431 + q.pm * 5, j: 1.6 }); ctx.globalAlpha = 1; } }
     const nm = (PIECES[piece].names || {})[c.id] || c.id, px = G.npx, ih = Math.round(clamp(Math.min(q.rh * 0.56, q.rw * 0.62 / (ART_W[ART_OF[c.id]] || 1)), 20, 170)), s = artSprite(ART_OF[c.id], ih);
-    const bf = rm ? 1 : (now - (taken ? CS.sel.stepAt || 0 : 0)) / 280, hop = k * (3 + ih * 0.04) + (bf < 1 ? Math.sin(bf * Math.PI) * (8 + ih * 0.08) * (taken && CS.sel.stepD < 0 ? -0.6 : 1) : 0), iy = q.cy - px * 0.55;
-    ctx.globalAlpha = c.n ? 1 : 0.55; ctx.drawImage(s.cv, Math.round(q.cx - s.w / 2), Math.round(iy - s.h / 2 - hop), s.w, s.h);
+    const bf = rm ? 1 : (now - (taken ? CS.sel.stepAt || 0 : 0)) / 280, hop = k * (3 + ih * 0.04) + (bf < 1 ? Math.sin(bf * Math.PI) * (8 + ih * 0.08) * (taken && CS.sel.stepD < 0 ? -0.6 : 1) : 0), iy = q.cy - px * 0.55, shm = c.sh || 0, shx = rm || shm < 0.05 ? 0 : (Math.floor(now / 42) % 2 ? 1 : -1) * 1.8 * shm; if (shm > 0.03) shmDraw(q, Math.min(1, shm * 1.6), now, rm);
+    ctx.globalAlpha = c.n || shm > 0.3 ? 1 : 0.55; ctx.drawImage(s.cv, q.cx - s.w / 2 + shx, Math.round(iy - s.h / 2 - hop), s.w, s.h);
     { const lit = artLit(c), str = STR.includes(c.id), mk = str ? (lit ? null : 'bowup') : c.id === 'horns' ? (lit ? 'hplug' : null) : c.id === 'woodwinds' ? (lit ? 'short' : 'long') : lit ? 'roll' : 'hit';   /* how it is playing, drawn as on the touch screen: the bow beside a string or not, the hand in the horn, the long or short mark, strokes or a roll */
       if (mk) { const z = Math.round(mk === 'bowup' ? s.h * 0.9 : Math.max(15, s.h * (c.id === 'horns' ? 0.42 : c.id === 'woodwinds' ? 0.36 : 0.5))), m = artSprite(mk, z), dx = mk === 'bowup' ? s.w * 0.5 + z * 0.1 : c.id === 'horns' ? s.h * 0.4 : c.id === 'woodwinds' ? s.w * 0.5 + z * 0.62 : s.w * 0.44, dy = mk === 'bowup' ? s.h * 0.06 : c.id === 'horns' ? -s.h * 0.3 : c.id === 'woodwinds' ? -s.h * 0.05 : -s.h * 0.44; ctx.drawImage(m.cv, Math.round(q.cx + dx - m.w / 2), Math.round(iy + dy - m.h / 2 - hop), m.w, m.h); } }
     ctx.globalAlpha = 1;
@@ -2967,6 +3002,7 @@ window.airCam = {                                   /* for the tests: made-up ha
   aim: (id, du = 0, dv = 0) => { const G = csGeo(), B = CS.box, q = id === 'all' ? G.all : G.cells.find(q => q.id === id); if (!q) return null; const u = q.cx / W + du, y0 = csScrY(0, G), v = (q.cy - y0) / (csScrY(1, G) - y0) + dv; return B ? { x: (B.l + u * (B.r - B.l)) / W, y: (B.t + v * (B.b - B.t)) / H, u, v } : { x: 0.5 + (u - 0.5) * 0.5, y: 0.5 + (v - 0.62) * 0.5, u, v }; },
   at: () => CS.at && { x: CS.at.x, y: CS.at.y, k: CS.at.k },
   hit: (x, y) => { const q = csCell(csGeo(), x, y, null); return q ? q.id : null; }, geo: () => { const G = csGeo(); return { top: G.top, bot: G.bot, cx: G.cx, cy: G.cy, RX: G.RX, RY: G.RY, PH: G.PH, cells: G.cells.concat([G.all]).map(q => ({ id: q.id, cx: Math.round(q.cx), cy: Math.round(q.cy), r0: q.r0, r1: q.r1, p0: q.p0, p1: q.p1 })) }; },
+  shim: v => { if (v != null) SHM.on = v; return { on: SHM.on, e: +(CS.shE || 0).toFixed(2), v: SECS.map(c => +(c.sh || 0).toFixed(2)), g: SECS.map(c => c.shg ? +c.shg.gain.value.toFixed(3) : 0), src: SECS.map(c => c.shv ? c.shv.src.length : 0), voices: VOICES.size }; },
   hands: hs => onHands(csRaw(hs), performance.now()),   /* made-up hands through the page's own door, as the reader's would come */
   rec: ms => csRecStart(ms), recOut: () => CS.recOut, replay: rec => { CS.vid = rec.video && rec.video[0] ? rec.video : null; CS.rpWas = null; CS.f = null; CS.at = null; CS.box = null; CS.fist = '?'; CS.sel = null; CS.in.t = -1e9; CS.rp = { rec, i: 0, t0: null, was: [] }; }, replayed: () => CS.rpWas,
   base: () => PIECES[piece].step * 4, all: n => SECS.forEach(c => setLevel(c, n)), set: (id, n) => setLevel(SECS.find(c => c.id === id), n), peak: () => { if (!tap) return 0; const a = new Float32Array(2048); tap.getFloatTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return m; }
