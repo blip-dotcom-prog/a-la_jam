@@ -1156,7 +1156,7 @@ const didNow = {}; let noteGone = 0;
 function learn(k) { didNow[k] = 1; if (learned[k]) return; learned[k] = 1; try { localStorage.setItem((MINGUS ? 'alajam.mingus.learned' : 'alajam.maestro.learned'), JSON.stringify(learned)); } catch (e) {} }
 function setLevel(c, n) {
   if (MINGUS) { mgLevel(c, n); return; }
-  if ((!oLive && !oPaused) || c.n === n) return; if (n > c.n) artUp(c);   /* ART: the mouse turns to whoever you bring up */ const was5 = artLit(c); if (!c.n && n) c.mineArt = c.mineArt === 2 ? 1 : 0; c.n = n; tryAuto(c, was5);   /* ART5 */ const t = ac.currentTime;   // while it is stopped you can still set every section, ready for the start
+  if ((!oLive && !oPaused) || c.n === n) return; if (n > c.n) artUp(c);   /* ART: the mouse turns to whoever you bring up */ const was5 = artLit(c); if (!c.n && n) c.mineArt = c.mineArt === 2 ? 1 : 0; c.n = n; tryAuto(c, was5);   /* ART5 */ c.gl = null; const t = ac.currentTime;   // while it is stopped you can still set every section, ready for the start
   c.bus.gain.cancelScheduledValues(t); c.bus.gain.setTargetAtTime(LEVELG[n], t, n ? 0.07 : 0.04); if (c.tone) c.tone.frequency.setTargetAtTime(TONE[n], t, 0.12);
 }
 function flourish(c) {                     // a run up into the group's next note
@@ -2689,14 +2689,14 @@ const THERA = /harp/.test(location.hash), THERA_LID = "<svg class=\"lidsvg\" vie
      csIntake (what the reader saw, its sureness, the rate) -> csNorm (measured against the hand's own size) -> csFollow (one hand, by where it is) -> csSmooth (One-Euro)
      -> csFit (your own reach becomes the stage) -> csFeat (point, speed, what it is over) -> csState (lost, seen, over, taken, clutch) -> csMove (steps, never to silence).
    Nothing your hand does can stop them, silence anyone or touch the tempo. With the camera off none of this runs and nothing is wired in. The orchestra only (not Plum, not the harp). */
-const CSK = { floor: 0 /* the reader's only sureness is left hand against right, which we never use; it falls just as a hand closes, so dropping on it lost the very looks that matter */, fcP: 1.6, betaP: 5, fcO: 4, dfc: 1, closeAt: 0.28, openAt: 0.55, pinAt: 0.33, pinOff: 0.48, sideAt: 1, sideOut: 2.5, agree: 2, agreeMs: 60, step: 0.8, hold: 220, lostMs: 700, settleMs: 450, stillMs: 250, stillSp: 1.5, side: 1.5, reach: [7, 6] };   /* every setting of the reading, in one place (sizes are in hands: wrist to middle knuckle) */
-const CS = { on: false, mode: 'closed', in: { t: -1e9, n: 0, fps: 0, hands: [], dropped: 0, c: 0 }, at: null, swaps: 0, f: null, box: null, st: 'lost', fist: '?', sel: null, rest: 0, letT: -1e9, trail: [], mir: false, log: [], ms: 0, see: false, rec: null, recOut: '', rp: null, vid: null, onT: 0, uiT: 0 };
+const CSK = { floor: 0 /* the reader's only sureness is left hand against right, which we never use; it falls just as a hand closes, so dropping on it lost the very looks that matter */, fcP: 1.6, betaP: 5, fcO: 6, dfc: 1, closeAt: 0.28, openAt: 0.55, pinAt: 0.33, pinOff: 0.48, sideAt: 1, sideOut: 2.5, agree: 2, glide: 0.12 /* a step of level for this share of the stage's height */, step: 0.8, hold: 220, lostMs: 700, settleMs: 450, stillMs: 250, stillSp: 1.5, side: 1.5, reach: [7, 6] };   /* every setting of the reading, in one place (sizes are in hands: wrist to middle knuckle) */
+const CS = { on: false, mode: 'hold' /* hold: an open hand guides, a closed one stops and starts. closed: a pinch takes one section. open: resting on one takes it */, held: null, stop: false, in: { t: -1e9, n: 0, fps: 0, hands: [], dropped: 0, c: 0 }, at: null, swaps: 0, f: null, box: null, st: 'lost', fist: '?', sel: null, rest: 0, letT: -1e9, trail: [], mir: false, log: [], ms: 0, see: false, rec: null, recOut: '', rp: null, vid: null, onT: 0, uiT: 0 };
 const csOn = () => camOn && mode === 'conduct' && !MINGUS;
 const CS_BACK = ['horns', 'woodwinds', 'timpani'], CS_FRONT = ['violins', 'violas', 'cellos', 'basses'];
 function csSync() {                               /* called every frame the orchestra is drawn: comes into the camera stage, or leaves it and puts everything back */
   const want = csOn();
   if (want && !CS.on) { CS.on = true; CS.onT = performance.now(); if (!CS.mir) { CS.mir = true; mirror.conduct = true; }   /* the faint picture of yourself is on to begin with, so you can place yourself; its own button still turns it off */ csWire(true); world(); fit(); const m = $('meter'); CS.mcss = m.style.cssText; m.style.cssText += ';left:50%;right:auto;transform:translateX(-50%);bottom:auto;top:' + (50 + SAT()) + 'px;font-size:13px;padding:1px 9px 2px;opacity:.75'; csUi().btn.hidden = false; }
-  else if (!want && CS.on) { CS.on = false; for (const c of SECS) { if (c.shv) { c.shg.gain.setTargetAtTime(0, ac.currentTime, 0.1); shmEnd(c, 0.1); } c.sh = 0; c.shOn = false; } CS.shq = null; csWire(false); CS.sel = null; CS.f = null; CS.at = null; CS.box = null; CS.st = 'lost'; CS.fist = '?'; CS.trail.length = 0; CS.rec = null; CS.rp = null; world(); fit(); $('meter').style.cssText = CS.mcss || ''; const u = csUi(); u.btn.hidden = true; u.box.hidden = true; CS.see = false; u.btn.setAttribute('aria-pressed', false); }
+  else if (!want && CS.on) { CS.on = false; if (CS.held) csGo(performance.now()); glRest(); for (const c of SECS) { if (c.shv) { c.shg.gain.setTargetAtTime(0, ac.currentTime, 0.1); shmEnd(c, 0.1); } c.sh = 0; c.shOn = false; } CS.shq = null; csWire(false); CS.sel = null; CS.f = null; CS.at = null; CS.box = null; CS.st = 'lost'; CS.fist = '?'; CS.trail.length = 0; CS.rec = null; CS.rp = null; world(); fit(); $('meter').style.cssText = CS.mcss || ''; const u = csUi(); u.btn.hidden = true; u.box.hidden = true; CS.see = false; u.btn.setAttribute('aria-pressed', false); }
   return want;
 }
 function csWire(on) {                             /* the sound's stage: each section where it sits, the back row a little further into the hall. Off: exactly as it was */
@@ -2788,21 +2788,42 @@ function csFeat(F, G, dt, t) {
   F.low = Math.max(F.y, (F.low == null ? F.y : F.low) - dt * 0.02); F.rise = (F.low - F.y) / (F.sz || 1e-4);   /* how far it has been raised from where it rests, in hands */
   F.u = u; F.v = v; F.sx = s.x; F.sy = s.y;
   const q = csCell(G, s.x, s.y, F.over); if (q !== F.over) { F.over = q; F.setT = t; }
-  if (F.open > CSK.openAt && F.pin > CSK.pinOff) { F.clearOver = F.over; F.clearT = t; }                          /* what it was over while it was last clearly open: a closing hand takes that */
+  if (CS.fist !== 'closed' && (F.near || 0) < 0.45) { F.clearOver = F.over; F.clearT = t; }                          /* what it was over while it was last clearly open: a closing hand takes that */
 }
 /* ----- 7. the state: lost, seen, over, taken, clutch. Nothing is decided from one look ----- */
-function csFist(F, t) {                            /* holding or free. Holding: a clearly closed hand, OR thumb and first finger pinched together; free: clearly open AND clearly not pinched. A wide gap between the lines, and a few looks of agreement. Returns what it was when it changes */
-  const want = F.open < CSK.closeAt || F.pin < CSK.pinAt ? 'closed' : F.open > CSK.openAt && F.pin > CSK.pinOff ? 'open' : null; if (want === 'closed') F.grip = F.open < CSK.closeAt ? 'fist' : 'pinch';
+function csFist(F, t) {                            /* holding or free (Jan 1 15:29: "I'm still having a hard time selecting things and deselecting things"). Letting go used to ask for a flat hand AND a thumb far from the finger, and a relaxed hand is neither. Now it is read by change:
+     a grab is the thumb and finger coming together from where yours rest, or the fingers folding; a let-go is either of them clearly loosening from its tightest. Returns what it was when it changes */
+  const shut = CS.fist === 'closed', p = F.pin, o = F.open; let want = null;
+  if (F.pinR == null) F.pinR = Math.max(0.6, p); if (!shut && o > 0.45) F.pinR += (clamp(p, 0.45, 1.3) - F.pinR) * (p > F.pinR ? 0.3 : 0.02);   /* how far apart yours are at rest: followed up quickly, down slowly */
+  const line = clamp(F.pinR * 0.5, CSK.pinAt, 0.46); if (!shut) { if (p > line + 0.03) F.armP = true; if (o > 0.45) F.armF = true; } const only = CS.mode === 'hold', pinch = !only && p < line, fist = o < 0.34;   /* after a let-go the same fingers must open a little further before they can grab again */ F.near = clamp(Math.max(only ? 0 : (F.pinR - p) / (F.pinR - line), ((only ? 0.62 : 0.75) - o) / (only ? 0.28 : 0.41)), 0, 1);   /* how near to a grab: the glove blushes with it */
+  if (shut) { F.pinM = Math.min(F.pinM, p); F.openM = Math.min(F.openM, o); const a = p > Math.max(F.pinM + 0.17, 0.4), b = o > Math.max(F.openM + 0.22, 0.27); if (F.grip === 'pinch' ? a : b && !pinch) want = 'open'; else if (F.grip === 'pinch' && fist) { F.grip = 'fist'; F.openM = o; } }
+  else if ((pinch && F.armP !== false) || (fist && F.armF !== false)) want = 'closed'; else if (CS.fist === '?' && o > 0.45) want = 'open';
   if (!want || want === CS.fist) { F.ag = 0; return null; }
   if (!F.ag || F.agW !== want) { F.ag = 0; F.agW = want; F.agT = t; } F.ag++;
-  if (F.ag < CSK.agree || t - F.agT < CSK.agreeMs) return null;
-  const was = CS.fist; CS.fist = want; CS.fistT = t; F.ag = 0; return was;
+  if (F.ag < CSK.agree || t - F.agT < 30) return null;
+  const was = CS.fist; CS.fist = want; CS.fistT = t; F.ag = 0; if (want === 'closed') { F.grip = fist ? 'fist' : 'pinch'; F.pinM = p; F.openM = o; } else { F.armP = p > line + 0.03; F.armF = o > 0.45; } return was;
+}
+/* ----- 7b. the closed hand (Jan 1 17:20: "open hand guides the orchestra and closed hand stops and starts the orchestra"). Close it and everyone stops on their note and holds it; keep it closed and the note dies away to nothing, and they wait.
+   Open it and they come in together, from the top of the bar. A moment's misreading costs nothing: under a third of a second they go on as if nothing had happened, in time. Only a real fist counts, not a pinch. ----- */
+const HLD = { full: 1900, fade: 0.75, off: 4600, slip: 330 };
+function csHold(t) { if (!oLive || CS.held) return; CS.held = { t, n: oN, at: oT }; CS.stop = false; if (!oHang) hangOn(); CS.glU = null; CS.log.push(['hold', Math.round(t)]); }
+function csGo(t) {
+  const h = CS.held; CS.held = null;
+  if (h && oLive) { hangOff(); const a = ac.currentTime; if (t - h.t < HLD.slip) { const k = Math.max(0, Math.ceil((a + 0.03 - h.at) / O_STEP)); oN = h.n + k; oT = h.at + k * O_STEP; } else { oN -= oN % 16; oT = a + 0.06; } CS.log.push(['go', Math.round(t - h.t)]); orchRun(); }
+  else if (oPaused && CS.stop) { orchPause(false); CS.log.push(['start', Math.round(t)]); }
+  CS.stop = false; CS.letT = t; CS.goT = t; if (CS.f) CS.f.gh = null;
+}
+function csHoldTick(now) {
+  const h = CS.held; if (h && !oLive) { CS.held = null; return; } if (oLive && !h) CS.stop = false; if (!h) return; const e = now - h.t;   /* (the play button was used meanwhile: that wins) */
+  if (e > HLD.full && !h.fade) { h.fade = true; const a = ac.currentTime; for (const v of HANG) { v.g.gain.cancelScheduledValues(a); v.g.gain.setTargetAtTime(0, a, HLD.fade); } }
+  if (e > HLD.off) { CS.held = null; orchPause(true); oCut = true; CS.stop = true; CS.log.push(['stop', Math.round(now)]); }
 }
 function csState(F, t) {
   const was = csFist(F, t), can = oLive || oPaused, S = CS.sel;
+  if (CS.mode === 'hold') { CS.rest = 0; if (was === 'open' && CS.fist === 'closed') csHold(t); else if (CS.fist === 'open' && (CS.held || (CS.stop && oPaused))) csGo(t); CS.st = CS.held || CS.stop ? 'holding' : F.over ? 'over' : 'seen'; return; }
   if (CS.mode === 'closed') { CS.rest = 0;
     if (S) { if (CS.fist === 'open') csLet(t, 'opened'); }
-    else if (was === 'open' && CS.fist === 'closed') { const q = F.over || (t - F.clearT < 400 ? F.clearOver : null); if (q && can) csTake(q, F, t, 'closed'); } }   /* only a hand seen open and then seen closing takes anything */
+    else if (was === 'open' && CS.fist === 'closed') { const q = (t - F.clearT < 500 ? F.clearOver : null) || F.over; if (q && can) csTake(q, F, t, 'closed'); } }   /* only a hand seen open and then seen closing takes anything */
   else {
     if (S) { if (CS.fist === 'closed') csLet(t, 'clutch'); else if (Math.abs(F.x - S.x0) * W > CSK.sideOut * S.sz) csLet(t, 'sideways'); }
     else if (CS.fist !== 'closed' && F.over && can) { const a = (t - Math.max(F.setT, CS.letT)) / CSK.settleMs, b = (t - Math.max(F.moveT, F.born)) / CSK.stillMs; CS.rest = clamp(Math.min(a, b), 0, 1); if (a >= 1 && b >= 1) csTake(F.over, F, t, 'settled'); }
@@ -2814,7 +2835,7 @@ function csTake(q, F, t, how) {
   const live = SECS.filter(c => c.n > 0), all = q.id === 'all', base = all ? SECS.map(c => c.n) : q.c.n;
   CS.sel = { q, id: q.id, how, t, y0: F.y * H, x0: F.x, xa: F.x * W, grip: F.grip, sz: Math.min(F.sz, 0.11) * H, px: CSK.step * Math.min(F.sz, 0.11) * H, d: 0, base, stepAt: t, stepD: 1,
     lo: all ? (live.length ? 1 - Math.max(...live.map(c => c.n)) : 0) : base ? 1 - base : 0, hi: all ? (live.length ? LVMAX - Math.min(...live.map(c => c.n)) : 0) : LVMAX - base };
-  CS.rest = 0; CS.log.push(['take', q.id, how, Math.round(t)]);
+  CS.took = true; CS.rest = 0; CS.log.push(['take', q.id, how, Math.round(t)]);
 }
 function csMove(F, t) {                            /* up and down is how loud, by steps; a clear move to one side is how it plays (a switch). Only the stronger of the two counts, so a diagonal does one thing */
   const S = CS.sel, y = F.y * H, x = F.x * W; if (t < (S.hold || 0)) { S.y0 = y + S.d * S.px; S.xa = x; return; }   /* just back from being out of sight: wherever it is now is where it was */
@@ -2830,6 +2851,46 @@ function csFlip(S, left, t) {                       /* to the left: plucked, mut
   const c = S.q.c, was = artLit(c); c.trem = false; c.pizz = left; c.mineArt = c.n ? 1 : 2; if (artLit(c) !== was) { c.flipAt = performance.now(); learn('tap'); } S.flipAt = t; CS.log.push(['side', S.id, left ? 'left' : 'right', artLit(c), Math.round(t)]);
 }
 function csLet(t, why) { const S = CS.sel; if (!S) return; CS.sel = null; CS.letT = t; CS.rest = 0; CS.log.push(['let', S.id, why, Math.round(t)]); }
+/* ----- 8b. the glide (Jan 1 15:29: "as we move the hand, we sort of want it to glide our volume sort of like our normal hand does in the app"). The glove of the touch screen, in the air: nothing to take first.
+   An open hand going up brings up whoever it is near, going down takes them down; in the middle it is everyone; the one right under it answers in full, its neighbours somewhat less. Going across changes nothing, so you can carry a raised hand
+   to somebody else. It is a true glide: loudness and brightness move with the hand, and the players change their parts as each level is passed. Nobody who is playing is ever taken to silence.
+   It waits while your fingers are closing, and a hand that drops out of the bottom of the picture is only being put down: what it did on its way out is put back. ----- */
+const glG = (A, L) => { const i = Math.min(LVMAX - 1, Math.floor(L)); return A[i] + (A[i + 1] - A[i]) * (L - i); };
+/* The glide has three more things in it (Jan 1 17:20: "1, 2, and 3 sound good. Let's do them all"). How fast: a slow rise is a long swell, a quick one a burst that stands up above where it will settle and sinks into it; a quick drop ducks under and comes back up to it.
+   The top: when everyone is up there the whole hall opens, a cymbal lands on the next beat and the stage lights up. The bottom: a real hush, the lights go down, and only the strings are left shimmering.
+   All of it lies over the levels and passes: nothing you set is changed by it. */
+const GLX = { v0: 3.2, v1: 9, up: 0.5, dn: 0.45, top: 0.3, low: 0.5 };
+function glTick(now) {
+  const dt = clamp(now - (CS.xT || now), 0, 100) / 1000; CS.xT = now; if (!orch || MINGUS) return; const on = oLive && !CS.held;
+  for (const c of SECS) if (c.acc) { c.acc *= Math.exp(-dt / (c.acc > 0 ? 0.55 : 0.4)); if (Math.abs(c.acc) < 0.02) c.acc = 0; if (c.gl != null && on && c.n) glOut(c); }
+  let m = 0, k = 0, g = 0; for (const c of SECS) if (c.n) { m += c.gl == null ? c.n : c.gl; k++; if (c.gl != null) g++; } m = k ? m / k : 0; if (on && m > 2.2) CS.been = true;   /* the hush is for a hand that takes them down, not for the quiet they begin in */ const mine = on && g > k / 2, T = mine ? clamp((m - 4.1) / 0.7, 0, 1) : 0, B = mine && CS.been && k > 2 ? clamp((1.55 - m) / 0.45, 0, 1) : 0;
+  CS.top = (CS.top || 0) + (T - (CS.top || 0)) * (1 - Math.exp(-dt / 0.25)); CS.low = (CS.low || 0) + (B - (CS.low || 0)) * (1 - Math.exp(-dt / 0.3)); if (CS.top < 0.004) CS.top = 0; if (CS.low < 0.004) CS.low = 0;
+  if (T > 0.85 && CS.ready !== false) { CS.ready = false; const t = oT + ((4 - oN % 4) % 4) * O_STEP; if (SEC.timpani.n) { cymbal(SEC.timpani.bus, t, 0.55, 3); bigDrum(SEC.timpani, t, 0.7); } CS.topT = now + Math.max(0, t - ac.currentTime) * 1000; CS.log.push(['top', Math.round(now)]); } else if (m < 3.7) CS.ready = true;
+  const x = 1 + GLX.top * CS.top - GLX.low * CS.low; if (Math.abs(x - (CS.x || 1)) > 0.004 && orch.swg && trySwAt(ac.currentTime) === 1) { CS.x = x; const a = ac.currentTime; orch.swg.gain.cancelScheduledValues(a); orch.swg.gain.setTargetAtTime(x, a, 0.06); if (orch.swt) { orch.swt.gain.cancelScheduledValues(a); orch.swt.gain.setTargetAtTime(3.5 * CS.top - 5 * CS.low, a, 0.08); } }
+}
+function glRest() { CS.been = false; CS.top = CS.low = 0; CS.x = 1; CS.held = null; CS.stop = false; for (const c of SECS) { c.acc = 0; if (orch && c.gl != null && c.n) { c.bus.gain.cancelScheduledValues(ac.currentTime); c.bus.gain.setTargetAtTime(LEVELG[c.n], ac.currentTime, 0.1); } c.gl = null; } if (orch && orch.swg) { orch.swg.gain.cancelScheduledValues(ac.currentTime); orch.swg.gain.setTargetAtTime(1, ac.currentTime, 0.1); orch.swt.gain.cancelScheduledValues(ac.currentTime); orch.swt.gain.setTargetAtTime(0, ac.currentTime, 0.1); } }
+function glOut(c) { const t = ac.currentTime, a = c.acc || 0, L = c.gl; c.bus.gain.cancelScheduledValues(t); c.bus.gain.setTargetAtTime(glG(LEVELG, L) * (1 + a * (a > 0 ? GLX.up : GLX.dn)), t, a > 0.4 ? 0.035 : 0.07); if (c.tone) { c.tone.frequency.cancelScheduledValues(t); c.tone.frequency.setTargetAtTime(Math.min(17000, glG(TONE, L) * (1 + a * 0.6)), t, 0.08); } }
+function glWeights(F, G) {
+  const at = (F.sx - G.cx) / (G.w / 2), a = Math.abs(at), e0 = F.over && F.over.id === 'all' ? 1 : clamp((0.26 - a) / 0.16, 0, 1), e = e0 * e0 * (3 - 2 * e0);
+  return SECS.map(c => { const q = G.cells.find(z => z.c === c), u = (q.cx - G.cx) / (G.w / 2); return Math.max(e, F.over === q ? 1 : 0.65 * clamp(1.5 - Math.abs(u - at) / 0.3, 0, 1)); });
+}
+function glPut(c, L) {
+  const n = L < 0.5 ? 0 : Math.abs(L - c.n) > 0.6 ? clamp(Math.round(L), 1, LVMAX) : c.n; if (n !== c.n) setLevel(c, n); c.gl = L; if (!orch || !oLive || !c.n) return;
+  glOut(c);
+}
+function csGlide(F, G, t, gap) {
+  const y = F.sy, was = F.gy; F.gy = y; if (CS.mode === 'open' || CS.sel || CS.held || CS.stop || CS.fist !== 'open' || F.near > 0.6 || !(oLive || oPaused) || was == null || gap > 250 || t - F.born < 450 || t - CS.letT < 250) return;
+  for (const c of SECS) if (c.gl == null || Math.abs(c.gl - c.n) > 0.75) c.gl = c.n;                 /* set some other way meanwhile: begin from there */
+  const H0 = F.gh || (F.gh = []); H0.push({ t, y, L: SECS.map(c => c.gl) }); while (H0.length && t - H0[0].t > 1100) H0.shift();
+  const d = (was - y) / (G.h * CSK.glide); if (!d || Math.abs(was - y) > H * 0.35) return; const w = F.gw = glWeights(F, G); CS.glT = Math.abs(d) > 0.02 ? t : CS.glT; CS.glSum = (CS.glSum || 0) + Math.abs(d);
+  F.gv = (F.gv || 0) + (d / Math.max(0.02, gap / 1000) - (F.gv || 0)) * clamp(gap / 90, 0.2, 1); const burst = clamp((Math.abs(F.gv) - GLX.v0) / (GLX.v1 - GLX.v0), 0, 1) * Math.sign(F.gv);   /* levels a second */
+  if (burst) SECS.forEach((c, i) => { const a = burst * w[i]; if (Math.abs(a) > Math.abs(c.acc || 0) || a * (c.acc || 0) < 0) c.acc = a; });
+  SECS.forEach((c, i) => { if (w[i] < 0.02) return; const L = clamp(c.gl + d * w[i], c.gl >= 1 ? 1 : 0, LVMAX); if (L !== c.gl) glPut(c, L); });
+}
+function glGone(F) {                               /* the hand was put down, not conducting: back to how it was at the top of that last drop */
+  const H0 = F.gh; if (!H0 || H0.length < 3 || CS.fist === 'closed') return; const last = H0[H0.length - 1]; if (last.y < H * 0.72) return; let top = H0[0]; for (const h of H0) if (h.y <= top.y) top = h; if (last.y - top.y < H * 0.12) return;
+  SECS.forEach((c, i) => glPut(c, top.L[i])); CS.log.push(['put down', Math.round(F.t)]);
+}
 function csLook(hs, t) {                           /* one look of the reader through every stage */
   const h = csFollow(hs, t); CS.in.c = h ? h.c : 0; if (!h) return;
   const G = csGeo(); let F = CS.f; if (!F) F = CS.f = { fx: {}, fy: {}, fo: {}, fp: {}, n: 0, t: t - 33, sz: h.s, moveT: t, setT: t, born: t, clearT: -1e9, over: null };
@@ -2838,16 +2899,17 @@ function csLook(hs, t) {                           /* one look of the reader thr
   F.n++; F.iv = clamp(gap, 10, 250); F.t = t;
   { const asp = W / H, q = h.pts, m = F.shp || (F.shp = q.map(p => ({ x: (p.x - h.x) * asp / h.s, y: (p.y - h.y) / h.s }))), k = F.n < 2 ? 1 : 0.55; q.forEach((p, i) => { m[i].x += ((p.x - h.x) * asp / h.s - m[i].x) * k; m[i].y += ((p.y - h.y) / h.s - m[i].y) * k; }); }   /* your hand's own shape, in hands, about its point: the glove is drawn from it */
   csSmooth(F, h, dt); csFit(F, dt); csFeat(F, G, dt, t);
-  if (F.n >= 2) { csState(F, t); if (CS.sel) csMove(F, t); }
+  if (F.n >= 2) { csState(F, t); if (CS.sel) { csMove(F, t); F.gh = null; } csGlide(F, G, t, gap); }
 }
 function csThink(now) {                            /* every drawn frame: made-up or replayed hands in, time-outs, the point eased between looks */
   if (!CS.wired && orch) csWire(true);
   if (CS.rp) csReplay(now); else if (typeof window.__camFake === 'function') { const r = window.__camFake(now); if (r && r.t !== CS.fakeT) { CS.fakeT = r.t; csIntake(csRaw(r.hands), r.t); } }
   const F = CS.f;
+  if (F && !F.down && now - F.t > 320) { F.down = true; glGone(F); } else if (F && now - F.t < 200) F.down = false;
   if (F && now - F.t > CSK.lostMs) { csLet(now, 'lost'); CS.f = null; CS.st = 'lost'; CS.fist = '?'; CS.rest = 0; }   /* gone: whatever was taken stays as it was left */
   else if (F) { const k = F.dx == null ? 1 : 1 - Math.exp(-Math.min(100, now - (F.drawT || now)) / clamp(F.iv * 0.6, 12, 45)); F.drawT = now; F.dx = F.dx == null ? F.sx : F.dx + (F.sx - F.dx) * k; F.dy = F.dy == null ? F.sy : F.dy + (F.sy - F.dy) * k;   /* CAM4: always on its way to where the hand is, by the time since it was last drawn. It used to glide from one look to the next, and began again at every look: on a phone that draws only as often as it looks, it never left the spot */ if (F.n < 2) CS.st = 'lost';
     if (now - F.t < 200) CS.trail.push({ x: F.dx, y: F.dy, t: now }); }
-  shmTick(now);
+  csHoldTick(now); glTick(now); shmTick(now);
   while (CS.trail.length && now - CS.trail[0].t > 1000) CS.trail.shift();
   if (CS.rec && performance.now() - CS.rec.wall > CS.rec.ms + 400) csRecDone();
   if (CS.see && now - CS.uiT > 180) { CS.uiT = now; csUiShow(); }
@@ -2870,12 +2932,12 @@ function shmStart(c) {
 }
 function shmEnd(c, ring) { const v = c.shv; if (!v) return; c.shv = null; const t = ac.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, ring); v.src.forEach(x => { try { x.stop(t + ring * 7); } catch (e) {} }); }
 function shmTick(now) {
-  const F = CS.f, dt = clamp(now - (CS.shT || now), 0, 100) / 1000, q = SHM.on && CS.on && oLive && !CS.sel && CS.fist !== 'closed' && F && F.n > 2 && now - F.t < 260 ? F.over : null; CS.shT = now;
+  const F = CS.f, dt = clamp(now - (CS.shT || now), 0, 100) / 1000, q = SHM.on && CS.on && oLive && !CS.sel && !CS.held && CS.fist !== 'closed' && F && F.n > 2 && now - F.t < 260 ? F.over : null; CS.shT = now;
   if (q !== CS.shq) { CS.shq = q; CS.shE = 1; } else if (q) CS.shE = Math.max((CS.shE || 0) * Math.exp(-dt / 1.1), clamp(((F.sp || 0) - 0.8) / 5, 0, 1));   /* how stirred up: full on arriving, and whenever the hand moves about in there */
   const e = SHM.lo + (1 - SHM.lo) * (CS.shE || 0);
-  for (const c of SECS) { const want = q && (q.id === 'all' || q.id === c.id) ? e * (q.id === 'all' ? SHM.all : 1) : 0, was = c.sh || 0; c.sh = Math.abs(want - was) < 0.01 ? want : was + (want - was) * (1 - Math.exp(-dt / (want > was ? 0.09 : 0.38)));
+  for (const c of SECS) { const want0 = q && (q.id === 'all' || q.id === c.id) ? e * (q.id === 'all' ? SHM.all : 1) : 0, want = Math.max(want0, CS.on && oLive && !CS.held && STR.includes(c.id) && c.n ? 0.42 * (CS.low || 0) : 0), was = c.sh || 0; c.sh = Math.abs(want - was) < 0.01 ? want : was + (want - was) * (1 - Math.exp(-dt / (want > was ? 0.09 : 0.38)));
     if (!orch || !SMP || MINGUS) continue;
-    if (want && (q.id !== 'all' || STR.includes(c.id))) { shmStart(c); c.shOn = true; c.shg.gain.setTargetAtTime(SHM.g[c.id] * want, ac.currentTime, 0.07); }
+    if (want && (!q || q.id !== 'all' || STR.includes(c.id))) { shmStart(c); c.shOn = true; c.shg.gain.setTargetAtTime(SHM.g[c.id] * want, ac.currentTime, 0.07); }
     else if (c.shOn) { c.shOn = false; c.shg.gain.setTargetAtTime(0, ac.currentTime, 0.32); c.shOff = now; }
     else if (c.shv && now - c.shOff > 1600) shmEnd(c, 0.05); }
 }
@@ -2914,7 +2976,7 @@ function csUi() {                                  /* the menu's "what I see" an
     + '<button type="button" id="csWay" style="' + bc + '"></button><button type="button" id="csRecB" style="' + bc + '"></button><div id="csOut" hidden><button type="button" id="csSaveB" style="' + bc + ';background:#F49AC2">save the file</button><button type="button" id="csShareB" style="' + bc + ';background:#F49AC2">share it</button></div><div style="font-size:14.5px;line-height:1.1;margin-top:6px;opacity:.85">the camera only watches your hand. no picture is kept or sent.</div>');
   box.hidden = true; $('drawer').parentNode.appendChild(box); const q = id => box.querySelector('#' + id);
   btn.addEventListener('click', () => { CS.see = !CS.see; box.hidden = !CS.see; btn.setAttribute('aria-pressed', CS.see); openDrawer(false); csUiShow(); });
-  q('csWay').addEventListener('click', () => { csLet(performance.now(), 'way'); CS.mode = CS.mode === 'closed' ? 'open' : 'closed'; if (CS.f) CS.f.setT = performance.now(); csUiShow(); });
+  q('csWay').addEventListener('click', () => { csLet(performance.now(), 'way'); if (CS.held) csGo(performance.now()); CS.mode = { hold: 'closed', closed: 'open', open: 'hold' }[CS.mode]; if (CS.f) CS.f.setT = performance.now(); csUiShow(); });
   q('csRecB').addEventListener('click', () => { if (!CS.rec) csRecStart(15000); csUiShow(); });
   const file = () => new File([CS.recOut], 'hand-positions.json', { type: 'application/json' });
   q('csSaveB').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([CS.recOut], { type: 'application/json' })); a.download = 'hand-positions.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
@@ -2927,7 +2989,7 @@ function csUiShow() {
   q('csL1').textContent = (I.fps && performance.now() - CS.lookWall < 1200 ? Math.round(I.fps) : 0) + ' looks a second · hand ' + (F ? F.sz.toFixed(3) : '–') + ' · sure ' + (F ? (+F.c).toFixed(2) : '–');
   q('csFill').style.width = (F ? F.open * 100 : 0) + '%'; q('csFill').style.background = CS.fist === 'closed' ? '#F49AC2' : '#9C7BE6'; q('csO').textContent = F ? F.open.toFixed(2) : '–'; q('csPFill').style.width = (F ? clamp(F.pin, 0, 1) * 100 : 0) + '%'; q('csPO').textContent = F ? F.pin.toFixed(2) : '–';
   q('csL3').textContent = CS.st + (CS.st === 'lost' ? '' : ' · ' + (CS.fist === '?' ? 'not sure' : CS.fist === 'closed' ? (F && F.grip) || 'closed' : 'open')) + (CS.sel ? ' · ' + CS.sel.id : F && F.over ? ' · ' + F.over.id : '');
-  q('csWay').textContent = CS.mode === 'closed' ? 'closed hand moves (tap for open)' : 'open hand moves (tap for closed)';
+  q('csWay').textContent = { hold: 'closed hand stops (tap to change)', closed: 'pinch picks one (tap to change)', open: 'resting picks one (tap to change)' }[CS.mode];
   q('csRecB').textContent = CS.rec ? 'saving hand positions… ' + Math.max(0, Math.ceil((CS.rec.ms - (performance.now() - CS.rec.wall)) / 1000)) : 'save 15 seconds of hand positions (no picture)';
   q('csOut').hidden = !CS.recOut || !!CS.rec;
 }
@@ -2938,6 +3000,13 @@ function csQuad(P, o) {                            /* a shape or line in our han
   if (!o.once) { ctx.save(); ctx.translate(w * 0.6, w * 0.5); path(23); ctx.globalAlpha *= 0.4; ctx.lineWidth = w * 0.55; ctx.stroke(); ctx.restore(); }
 }
 function csText(t, x, y, px, col, a = 1) { ctx.font = `700 ${px}px Caveat, "Bradley Hand", cursive`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2A1233'; ctx.lineWidth = Math.max(3, px * 0.26); ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); ctx.globalAlpha = 1; }
+function csMini(shut, x, y, h) {                    /* the two little gloves of the note, in your own glove's line: drawn once, then copied */
+  const k = 'm' + shut + Math.round(h) + dpr; CS.mini = CS.mini || {}; let c = CS.mini[k]; if (!c) { const z = Math.ceil(h * 1.5); c = CS.mini[k] = document.createElement('canvas'); c.width = c.height = Math.ceil(z * dpr); const g = c.getContext('2d'); g.scale(dpr, dpr); g.translate(z / 2, z * 0.56); g.lineCap = g.lineJoin = 'round'; const u = h * 0.5, col = shut ? '#F49AC2' : '#F7E9D7';
+    const P = shut ? [[[-0.34, 0.05], [-0.34, -0.28]], [[-0.1, 0.05], [-0.1, -0.36]], [[0.14, 0.05], [0.14, -0.34]], [[0.37, 0.08], [0.37, -0.22]], [[-0.5, 0.25], [-0.28, 0.02], [0.05, 0.06]]] : [[[-0.3, 0.1], [-0.42, -0.72]], [[-0.1, 0.1], [-0.13, -0.95]], [[0.12, 0.1], [0.17, -0.9]], [[0.32, 0.15], [0.46, -0.66]], [[-0.3, 0.4], [-0.78, -0.02]]];
+    for (const [cc, ex] of [['#1A0820', 3.2], [col, 0]]) { g.strokeStyle = g.fillStyle = cc; g.lineWidth = u * 0.62 + ex; g.beginPath(); g.moveTo(-0.14 * u, 0.22 * u); g.lineTo(0.16 * u, 0.22 * u); g.lineTo(0.02 * u, 0.8 * u); g.closePath(); g.stroke(); g.fill(); for (const f of P) { g.lineWidth = u * 0.25 + ex; g.beginPath(); f.forEach(([a, b], i) => i ? g.lineTo(a * u, b * u) : g.moveTo(a * u, b * u)); g.stroke(); } }
+    if (shut) { g.strokeStyle = '#1A0820'; g.lineWidth = 1.3; for (const a of [-0.22, 0.02, 0.26]) { g.beginPath(); g.moveTo(a * u, -0.36 * u); g.lineTo(a * u, -0.06 * u); g.stroke(); } } }
+  ctx.drawImage(c, x - c.width / dpr / 2, y - c.height / dpr / 2, c.width / dpr, c.height / dpr);
+}
 function csDraw(now) {
   const t0 = performance.now(); csThink(now);
   const at = ac ? ac.currentTime : 0, G = csGeo(), rm = ART_RM.matches, up = W < H, F = CS.f, live = oLive || oPaused;
@@ -2946,7 +3015,8 @@ function csDraw(now) {
   ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
   if (seeMe) { ctx.fillStyle = '#3B1D47'; ctx.globalAlpha = 0.6; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }   /* your picture stays a sketch behind the stage, clear enough to find yourself in (CAM4) */
   csQuad(G.wedge(0.33, 1.025, -G.PH - 0.035, G.PH + 0.035, 24), { close: 1, fill: '#4A2459', seed: 401, w: 2.8, j: 1.4 });   /* the floor they sit on: one fan, drawn once over */
-  for (const q of G.cells) { const c = q.c, fam = FAMILY[c.id], taken = CS.sel && CS.sel.id === q.id, hov = !CS.sel && F && F.over === q && live, lvl = c.n / LVMAX, k = rm ? 0 : clamp(1 - (at - (c.q[c.q.length - 1] || -9)) / 0.3, 0, 1) * (c.n ? 1 : 0), sz = Math.min(q.rw, q.rh);
+  if (CS.top > 0.02) { const a = CS.top, f = rm ? 0 : Math.floor(now / 100); ctx.save(); for (let i = 0; i <= 26; i++) { const ph = -G.PH + 2 * G.PH * i / 26, l = 0.05 + 0.055 * a * (i % 2 ? 1 : 0.55) * (0.8 + 0.4 * wob(f % 6, i)), [x0, y0] = G.P(1.06, ph), [x1, y1] = G.P(1.06 + l, ph); for (const [c, w] of [['#1A0820', 7], [i % 2 ? '#F7E9D7' : '#F49AC2', 3.6]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.globalAlpha = a; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); } } ctx.restore(); }   /* everyone at the top: our pencil's rays, all round the stage */
+  for (const q of G.cells) { const c = q.c, fam = FAMILY[c.id], taken = CS.sel && CS.sel.id === q.id, hov = !CS.sel && F && F.over === q && live, lvl = (c.n && c.gl != null && Math.abs(c.gl - c.n) <= 0.75 ? c.gl : c.n) / LVMAX, k = rm ? 0 : clamp(1 - (at - (c.q[c.q.length - 1] || -9)) / 0.3, 0, 1) * (c.n ? 1 : 0), sz = Math.min(q.rw, q.rh);
     csQuad(q.P, { close: 1, fill: '#683874', seed: 411 + q.pm * 9 + q.r0 * 7, w: taken ? 3.6 : 2.8, j: 1.5 });
     if (lvl > 0) { const r1 = q.r0 + (q.r1 - q.r0) * lvl, F = G.wedge(q.r0, r1, q.p0, q.p1);   /* how loud: the wedge fills from the conductor outward, row by row */
       ctx.save(); ctx.globalAlpha = 0.8 + 0.14 * k; csQuad(F, { close: 1, fill: fam[0], seed: 411 + q.pm * 9 + q.r0 * 7, nostroke: 1, j: 1.5 }); ctx.globalAlpha = 1;
@@ -2973,15 +3043,20 @@ function csDraw(now) {
     else if (hov) { ctx.globalAlpha = 0.9; ctx.setLineDash([7, 8]); csQuad(I, { close: 1, col: '#F7E9D7', w: 3, once: 1, seed: 473, j: 1.2 }); if (CS.rest > 0.05) { const n = I.length / 2, m = Math.max(2, Math.round(n * CS.rest)); csQuad(I.slice(0, m * 2), { col: '#F49AC2', w: 3.8, once: 1, seed: 473, j: 1.2 }); } ctx.setLineDash([]); ctx.globalAlpha = 1; } }
   /* the mouse stands where the conductor stands, in the middle of the fan, beating as he does */
   { const R = ratGeo(), hole = G.RY * 0.33, k = Math.min(1, (hole - 10) / (R.h * 1.05), up ? 0.8 : 1), fx = G.cx - (up ? 34 : 44) * k, fy = G.cy - 4; ctx.save(); ctx.translate(fx, fy); ctx.scale(k, k); ctx.translate(-R.x, -R.y); artBeat(now, at, '#1A0820'); ctx.restore(); }
-  /* under the stage: one short line, only when it is needed (the camera has just come on; or they are stopped, and the button starts them) */
-  { const ly = H - (up ? 70 : H < 500 ? 38 : 56) + (H < 500 ? 0 : 6), px = W < 500 ? 19 : H < 500 ? 20 : 24, age = now - CS.onT, a = age < 4500 ? clamp((4500 - age) / 500, 0, 1) : 0, say = !live && !tryCon && reader ? 'press play to begin' : readerState === 'failed' ? 'the camera part did not load. touch still works.' : !reader && !window.__camFake ? 'getting ready to see your hand…' : !F ? 'hold up one open hand' : '';
-    if (a > 0) { if (W < 620) { csText('the camera only watches your hand.', W / 2, ly - px * 0.5, px, '#F7E9D7', a); csText('no picture is kept or sent.', W / 2, ly + px * 0.5, px, '#F7E9D7', a); } else csText('the camera only watches your hand. no picture is kept or sent.', W / 2, ly, px, '#F7E9D7', a); }
-    else if (say) csText(say, W / 2, ly, px, '#F7E9D7', 0.95); }
+  if (CS.low > 0.02) { ctx.save(); ctx.globalAlpha = 0.42 * CS.low; csQuad(G.wedge(0.33, 1.025, -G.PH - 0.035, G.PH + 0.035, 24), { nostroke: 1, j: 1.4, fill: '#1A0820', seed: 401 }); ctx.restore(); }   /* the hush: the lights go down */
+  if (CS.held || CS.stop) { ctx.save(); ctx.globalAlpha = CS.stop ? 0.5 : 0.5 * clamp((now - CS.held.t - HLD.slip) / 2200, 0, 1); csQuad(G.wedge(0.33, 1.025, -G.PH - 0.035, G.PH + 0.035, 24), { nostroke: 1, j: 1.4, fill: '#1A0820', seed: 401 }); ctx.restore(); }
+  /* under the stage: the two moves, always there (Jan 1 17:20: "We should put a note that like open hand guides the orchestra and closed hand stops and starts the orchestra. Just so when people are in that mode, they can see it"), and over them one short line when something is needed */
+  { const small = W < 620, flat = H < 500, px = small ? 21 : flat ? 19 : 25, by = H - (small ? 104 : flat ? 20 : 46), lh = px * 1.5, note = CS.mode === 'hold' ? [['open hand guides the orchestra', 0], ['closed hand stops and starts it', 1]] : CS.mode === 'closed' ? [['open hand guides the orchestra', 0], ['pinch to pick one section', 1]] : [['rest on a section to pick it', 0]];
+    ctx.font = `700 ${px}px Caveat, "Bradley Hand", cursive`; const gw = px * 1.25, ws = note.map(n => ctx.measureText(n[0]).width + gw + 6), tot = ws.reduce((a, b) => a + b, 0) + 34 * (note.length - 1); let nx = (W - tot) / 2;
+    note.forEach(([tx, cl], i) => { const y = small ? by + i * lh : by, x = small ? (W - Math.max(...ws)) / 2 : nx, on = cl ? CS.fist === 'closed' && !!F : CS.fist === 'open' && !!F; nx += ws[i] + 34; csMini(cl, x + gw / 2, y, px * 1.15); ctx.font = `700 ${px}px Caveat, "Bradley Hand", cursive`; csText(tx, x + gw + 6 + (ws[i] - gw - 6) / 2, y, px, cl ? '#F49AC2' : '#F7E9D7', on ? 1 : 0.8); });
+    const ly = by - lh * (small ? 1.25 : 1.15), age = now - CS.onT, a = age < 4500 ? clamp((4500 - age) / 500, 0, 1) : 0, say = CS.stop && oPaused ? 'open your hand to start' : !live && !tryCon && reader ? 'press play to begin' : readerState === 'failed' ? 'the camera part did not load. touch still works.' : !reader && !window.__camFake ? 'getting ready to see your hand…' : !F ? 'hold up one open hand' : '';
+    if (a > 0) { if (small) { csText('the camera only watches your hand.', W / 2, ly - px * 0.9, px * 0.9, '#C7B3F5', a); csText('no picture is kept or sent.', W / 2, ly, px * 0.9, '#C7B3F5', a); } else csText('the camera only watches your hand. no picture is kept or sent.', W / 2, ly, px * 0.9, '#C7B3F5', a); }
+    else if (say) csText(say, W / 2, ly, px, '#C7B3F5', 1); }
   /* the trail of light behind your hand: only light, nothing is read from it */
   const T = CS.trail; if (!rm && T.length > 2 && !CS.sel) for (const [col, wd, al] of [['#F49AC2', 15, 0.5], ['#F7E9D7', 5, 1]]) for (let i = 1; i < T.length; i++) { const f = 1 - (now - T[i].t) / 1000; if (f <= 0 || T[i].t - T[i - 1].t > 120) continue; ctx.strokeStyle = col; ctx.globalAlpha = al * f; ctx.lineWidth = wd * (0.3 + 0.7 * f); ctx.beginPath(); ctx.moveTo(T[i - 1].x, T[i - 1].y); ctx.lineTo(T[i].x, T[i].y); ctx.stroke(); }
   ctx.globalAlpha = 1;
   /* your hand, as a glove in its own shape, where your hand is (CAM4). Cream while it is open, pink while it holds; holding, a band runs from it to the section it has */
-  if (F && F.dx != null && F.shp) { const shut = CS.fist === 'closed', S = CS.sel, pop = rm ? 1 : 1 + 0.16 * Math.exp(-(now - (CS.fistT || 0)) / 130), z = clamp(F.sz * H, 40, up ? 50 : H < 500 ? 46 : 74) * pop, P = F.shp, w = z * 0.27, gone = now - F.t > 250, col = gone ? '#A98BBA' : shut ? '#F49AC2' : '#F7E9D7', faint = 1;
+  if (F && F.dx != null && F.shp) { const shut = CS.fist === 'closed', S = CS.sel, pop = rm ? 1 : 1 + 0.16 * Math.exp(-(now - (CS.fistT || 0)) / 130), z = clamp(F.sz * H, 40, up ? 50 : H < 500 ? 46 : 74) * pop, P = F.shp, w = z * 0.27, gone = now - F.t > 250, bl = clamp(((F.near || 0) - 0.35) / 0.65, 0, 1) * 0.6, mixc = (a, b) => Math.round(a + (b - a) * bl), col = gone ? '#A98BBA' : shut ? '#F49AC2' : `rgb(${mixc(247, 244)},${mixc(233, 154)},${mixc(215, 194)})`, faint = 1;
     const x0 = clamp(F.dx, 14, W - 14), y0 = clamp(F.dy, 14, H - 14), at2 = i => [x0 + P[i].x * z, y0 + P[i].y * z];
     if (S) { const tx = S.q.cx, ty = S.q.cy, bx = (x0 + tx) / 2 + (y0 - ty) * 0.08, by = (y0 + ty) / 2 + (tx - x0) * 0.08; for (const [c, wd, al] of [['#1A0820', 9, 1], ['#F49AC2', 5, 1]]) { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.globalAlpha = al * faint; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(bx, by, tx, ty); ctx.stroke(); } ctx.fillStyle = '#F49AC2'; ctx.strokeStyle = '#1A0820'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(tx, ty, 7, 6.6, 0, 0, 7); ctx.fill(); ctx.stroke(); }
     const draw = () => { const line = a => { ctx.beginPath(); a.forEach((i, n) => { const [x, y] = at2(i); n ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); };
@@ -2997,11 +3072,12 @@ function csDraw(now) {
 addEventListener('keydown', e => { if (e.code === 'Space' && CS.on && !e.repeat && !/INPUT|TEXTAREA|BUTTON/.test((e.target && e.target.tagName) || '')) { e.preventDefault(); $('playBtn').click(); } });   /* on a computer the space bar is the play button: you are standing away from it */
 window.airCam = {                                   /* for the tests: made-up hands in, every stage's numbers out */
   on: v => { if (v) { camOn = true; world(); } else { window.__camFake = null; camOff(); world(); } },
-  st: () => { const F = CS.f, S = CS.sel, B = CS.box; return { on: CS.on, way: CS.mode, state: CS.st, fist: CS.fist, open: F ? +F.open.toFixed(2) : null, pin: F ? +F.pin.toFixed(2) : null, grip: F ? F.grip : null, lit: SECS.map(c => artLit(c)).join(''), raw: F ? +F.raw.toFixed(2) : null, over: F && F.over ? F.over.id : null, sel: S ? S.id : null, how: S ? S.how : null, d: S ? S.d : null, rest: +CS.rest.toFixed(2), x: F && F.dx != null ? Math.round(F.dx) : null, y: F && F.dy != null ? Math.round(F.dy) : null, u: F ? +F.u.toFixed(3) : null, v: F ? +F.v.toFixed(3) : null, sp: F && F.sp != null ? +F.sp.toFixed(2) : null, rise: F && F.rise != null ? +F.rise.toFixed(2) : null, sz: F ? +F.sz.toFixed(4) : null, c: CS.in.c, fps: +CS.in.fps.toFixed(1), wide: F ? F.wide : null, looks: CS.in.n, dropped: CS.in.dropped, k: CS.at ? CS.at.k : null, swaps: CS.swaps, box: B ? [B.l, B.r, B.t, B.b].map(Math.round) : null, lv: SECS.map(c => c.n).join(''), live: oLive, paused: oPaused, aim: oTempoAim, tempo: oTempo, art: tryArt, ms: +CS.ms.toFixed(2), pans: SECS.map(c => c.pan ? +c.pan.pan.value.toFixed(2) : 0), see: CS.see, rec: !!CS.rec, log: CS.log.slice(-16) }; },
+  st: () => { const F = CS.f, S = CS.sel, B = CS.box; return { on: CS.on, way: CS.mode, held: !!CS.held, stop: CS.stop, live: oLive, step: oN, top: +(CS.top || 0).toFixed(2), low: +(CS.low || 0).toFixed(2), acc: SECS.map(c => +(c.acc || 0).toFixed(2)), state: CS.st, fist: CS.fist, open: F ? +F.open.toFixed(2) : null, pin: F ? +F.pin.toFixed(2) : null, grip: F ? F.grip : null, lit: SECS.map(c => artLit(c)).join(''), raw: F ? +F.raw.toFixed(2) : null, over: F && F.over ? F.over.id : null, sel: S ? S.id : null, how: S ? S.how : null, d: S ? S.d : null, rest: +CS.rest.toFixed(2), x: F && F.dx != null ? Math.round(F.dx) : null, y: F && F.dy != null ? Math.round(F.dy) : null, u: F ? +F.u.toFixed(3) : null, v: F ? +F.v.toFixed(3) : null, sp: F && F.sp != null ? +F.sp.toFixed(2) : null, rise: F && F.rise != null ? +F.rise.toFixed(2) : null, sz: F ? +F.sz.toFixed(4) : null, c: CS.in.c, fps: +CS.in.fps.toFixed(1), wide: F ? F.wide : null, looks: CS.in.n, dropped: CS.in.dropped, k: CS.at ? CS.at.k : null, swaps: CS.swaps, box: B ? [B.l, B.r, B.t, B.b].map(Math.round) : null, lv: SECS.map(c => c.n).join(''), live: oLive, paused: oPaused, aim: oTempoAim, tempo: oTempo, art: tryArt, ms: +CS.ms.toFixed(2), pans: SECS.map(c => c.pan ? +c.pan.pan.value.toFixed(2) : 0), see: CS.see, rec: !!CS.rec, log: CS.log.slice(-16) }; },
   way: m => { csLet(performance.now(), 'way'); CS.mode = m; }, see: v => { if (CS.see !== !!v) csUi().btn.click(); }, settings: () => CSK,
   aim: (id, du = 0, dv = 0) => { const G = csGeo(), B = CS.box, q = id === 'all' ? G.all : G.cells.find(q => q.id === id); if (!q) return null; const u = q.cx / W + du, y0 = csScrY(0, G), v = (q.cy - y0) / (csScrY(1, G) - y0) + dv; return B ? { x: (B.l + u * (B.r - B.l)) / W, y: (B.t + v * (B.b - B.t)) / H, u, v } : { x: 0.5 + (u - 0.5) * 0.5, y: 0.5 + (v - 0.62) * 0.5, u, v }; },
   at: () => CS.at && { x: CS.at.x, y: CS.at.y, k: CS.at.k },
   hit: (x, y) => { const q = csCell(csGeo(), x, y, null); return q ? q.id : null; }, geo: () => { const G = csGeo(); return { top: G.top, bot: G.bot, cx: G.cx, cy: G.cy, RX: G.RX, RY: G.RY, PH: G.PH, cells: G.cells.concat([G.all]).map(q => ({ id: q.id, cx: Math.round(q.cx), cy: Math.round(q.cy), r0: q.r0, r1: q.r1, p0: q.p0, p1: q.p1 })) }; },
+  glide: () => SECS.map(c => +(c.gl == null ? c.n : c.gl).toFixed(2)), bus: () => SECS.map(c => +c.bus.gain.value.toFixed(2)), near: () => CS.f && +(CS.f.near || 0).toFixed(2),
   shim: v => { if (v != null) SHM.on = v; return { on: SHM.on, e: +(CS.shE || 0).toFixed(2), v: SECS.map(c => +(c.sh || 0).toFixed(2)), g: SECS.map(c => c.shg ? +c.shg.gain.value.toFixed(3) : 0), src: SECS.map(c => c.shv ? c.shv.src.length : 0), voices: VOICES.size }; },
   hands: hs => onHands(csRaw(hs), performance.now()),   /* made-up hands through the page's own door, as the reader's would come */
   rec: ms => csRecStart(ms), recOut: () => CS.recOut, replay: rec => { CS.vid = rec.video && rec.video[0] ? rec.video : null; CS.rpWas = null; CS.f = null; CS.at = null; CS.box = null; CS.fist = '?'; CS.sel = null; CS.in.t = -1e9; CS.rp = { rec, i: 0, t0: null, was: [] }; }, replayed: () => CS.rpWas,
